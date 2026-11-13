@@ -132,6 +132,8 @@ struct LessonDocument: Decodable {
     let sourceNote: String
     let shots: [Shot]
     let skills: [Skill]
+    /// Where Learn shows the lesson (`LessonTaxonomy.swift`).
+    let catalog: LessonCatalog?
 
     struct Shot: Decodable {
         let start: Double
