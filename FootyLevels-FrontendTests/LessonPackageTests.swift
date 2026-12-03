@@ -26,6 +26,23 @@ struct LessonPackageTests {
         }
     }
 
+    /// Learn places every shipped lesson by its catalog block, using the categories the lesson
+    /// pipeline checks (`LessonCatalog.bundle`). A lesson rebuilt without its block, or naming
+    /// a category the taxonomy doesn't have, would drop off its shelf.
+    @Test func everyShippedLessonIsCatalogued() throws {
+        let taxonomy = try #require(LessonCatalogData.shipped()).taxonomy
+        for lesson in LessonLibrary.lessons() {
+            let catalog = try #require(lesson.catalog, "\(lesson.id) has no catalog block")
+            #expect(taxonomy.role(catalog.role) != nil, "\(lesson.id) role \(catalog.role)")
+            #expect(taxonomy.moment(catalog.moment)?.role == catalog.role, "\(lesson.id) moment \(catalog.moment)")
+            #expect(taxonomy.level(catalog.level) != nil, "\(lesson.id) level \(catalog.level)")
+            #expect(catalog.techniques.allSatisfy { taxonomy.technique($0)?.roles.contains(catalog.role) == true },
+                    "\(lesson.id) techniques")
+            #expect(catalog.setup.allSatisfy { taxonomy.setup($0) != nil }, "\(lesson.id) setup")
+            #expect(catalog.positions.allSatisfy { taxonomy.position($0) != nil }, "\(lesson.id) positions")
+        }
+    }
+
     /// Learn previews each lesson's opening drills and shows its colour-graded thumbnail.
     @Test func everyLessonHasADrillPreviewAndAThumbnail() {
         for lesson in LessonLibrary.lessons() {
