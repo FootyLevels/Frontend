@@ -35,6 +35,9 @@ struct PackageLessonSheet: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         rows
+                        if model.stage == .practise {
+                            MatchupCard(lessonId: model.package.document.id)
+                        }
                         more
                     }
                     .padding(.horizontal, 18)
