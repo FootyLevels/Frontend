@@ -36,6 +36,10 @@ struct LessonViewOptions<Model: LessonPlayer>: View {
                     PillPicker(options: PlaybackController.speeds.map { .init(value: $0, label: "\($0.formatted())×", accessibility: "\($0.formatted()) times speed") },
                                selection: Binding(get: { model.playback.speed }, set: { model.playback.speed = $0 }))
                 }
+                group("3D style") {
+                    PillPicker(options: BodyStyle.allCases.map { .init(value: $0, label: $0.label, accessibility: "\($0.label) body") },
+                               selection: $model.bodyStyle)
+                }
                 group("On the 3D body") {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                         OptionToggle(title: "Mirror", isOn: $model.mirror)

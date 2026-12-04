@@ -4,6 +4,31 @@ import RealityKit
 import SwiftUI
 import UIKit
 
+// MARK: - Body style
+
+/// How a reconstructed body or ball is drawn. The estimate is rough in places, so the default
+/// shows its structure (a mesh) rather than an opaque surface that reads as more certain.
+enum BodyStyle: String, CaseIterable, Identifiable {
+    case mesh, dots, solid
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .mesh: return "Mesh"
+        case .dots: return "Dots"
+        case .solid: return "Solid"
+        }
+    }
+
+    private static let key = "body.style"
+
+    /// The style chosen last, on any 3D screen.
+    static var saved: BodyStyle {
+        get { UserDefaults.standard.string(forKey: key).flatMap(BodyStyle.init(rawValue:)) ?? .mesh }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
+    }
+}
+
 // MARK: - Animated body
 
 /// The body mesh for motion playback: one `LowLevelMesh` whose vertex buffer is
@@ -38,6 +63,12 @@ final class AnimatedBodyMesh {
     private(set) var center: SIMD3<Float> = .zero
 
     private let mesh: LowLevelMesh
+    /// Dots: a small octahedron at every vertex, ordered by material group like `mesh`.
+    private let dotMesh: LowLevelMesh
+    private let meshResource: MeshResource
+    private let dotResource: MeshResource
+    /// Body vertex ids in the order their dots are stored.
+    private let dotOrder: [UInt32]
     private let indices: [UInt32]
     private let vertexCount: Int
     private let lowerBound: SIMD3<Float>
@@ -48,6 +79,8 @@ final class AnimatedBodyMesh {
     private var normals: [SIMD3<Float>]
     /// The body's material first, then one per highlight.
     private var materials: [SimpleMaterial]
+    /// Whether a pose has been written yet; before that the buffers hold garbage.
+    private var hasPose = false
 
     init(sequence: MotionSequence, indices: [UInt32], material: SimpleMaterial,
          highlights: [Highlight] = []) throws {
@@ -67,7 +100,14 @@ final class AnimatedBodyMesh {
             t += 3
         }
         let indices = groups.flatMap { $0 }
+        // Each vertex once, in the group of the first highlight that holds it, for Dots.
+        var dotGroups = Array(repeating: [UInt32](), count: highlights.count + 1)
+        for vertex in 0..<UInt32(sequence.vertexCount) {
+            let group = highlights.firstIndex { $0.vertices.contains(vertex) }.map { $0 + 1 } ?? 0
+            dotGroups[group].append(vertex)
+        }
         self.indices = indices
+        self.dotOrder = dotGroups.flatMap { $0 }
         self.vertexCount = sequence.vertexCount
         self.lowerBound = sequence.lowerBound
         self.step = sequence.extent / 65535
@@ -75,6 +115,26 @@ final class AnimatedBodyMesh {
         self.normals = Array(repeating: .zero, count: sequence.vertexCount)
         self.materials = [material] + highlights.map(\.material)
 
+        // The global bounds cover every frame, so they never need updating —
+        // culling stays correct however the body moves.
+        let bounds = BoundingBox(min: sequence.lowerBound - Dots.radius, max: sequence.upperBound + Dots.radius)
+        mesh = try Self.makeMesh(vertexCount: sequence.vertexCount, indices: indices,
+                                 groupSizes: groups.map(\.count), bounds: bounds)
+        dotMesh = try Self.makeMesh(vertexCount: sequence.vertexCount * Dots.corners.count,
+                                    indices: Dots.indices(count: sequence.vertexCount),
+                                    groupSizes: dotGroups.map { $0.count * Dots.faces.count * 3 }, bounds: bounds)
+        meshResource = try MeshResource(from: mesh)
+        dotResource = try MeshResource(from: dotMesh)
+        entity.name = "body"
+        entity.components.set(ModelComponent(mesh: meshResource, materials: materials))
+        entity.components.set(GroundingShadowComponent(castsShadow: true))
+        // The vertex buffer is uninitialised until the first `show`, and would
+        // render as garbage. The caller enables it once a real pose is written.
+        entity.isEnabled = false
+    }
+
+    private static func makeMesh(vertexCount: Int, indices: [UInt32], groupSizes: [Int],
+                                 bounds: BoundingBox) throws -> LowLevelMesh {
         var descriptor = LowLevelMesh.Descriptor()
         descriptor.vertexAttributes = [
             .init(semantic: .position, format: .float3, offset: MemoryLayout<Vertex>.offset(of: \.position)!),
@@ -82,33 +142,20 @@ final class AnimatedBodyMesh {
         ]
         descriptor.vertexLayouts = [.init(bufferIndex: 0, bufferStride: MemoryLayout<Vertex>.stride)]
         descriptor.indexType = .uint32
-        descriptor.vertexCapacity = sequence.vertexCount
+        descriptor.vertexCapacity = vertexCount
         descriptor.indexCapacity = indices.count
-
-        mesh = try LowLevelMesh(descriptor: descriptor)
+        let mesh = try LowLevelMesh(descriptor: descriptor)
         mesh.withUnsafeMutableIndices { raw in
-            let destination = raw.bindMemory(to: UInt32.self)
-            _ = destination.initialize(from: indices)
+            _ = raw.bindMemory(to: UInt32.self).initialize(from: indices)
         }
-        // The global bounds cover every frame, so they never need updating —
-        // culling stays correct however the body moves.
-        let bounds = BoundingBox(min: sequence.lowerBound, max: sequence.upperBound)
-        var offset = 0
-        var parts: [LowLevelMesh.Part] = []
-        for (index, group) in groups.enumerated() where !group.isEmpty {
-            parts.append(LowLevelMesh.Part(indexOffset: offset * MemoryLayout<UInt32>.stride, indexCount: group.count,
+        var parts: [LowLevelMesh.Part] = [], offset = 0
+        for (index, size) in groupSizes.enumerated() where size > 0 {
+            parts.append(LowLevelMesh.Part(indexOffset: offset * MemoryLayout<UInt32>.stride, indexCount: size,
                                            topology: .triangle, materialIndex: index, bounds: bounds))
-            offset += group.count
+            offset += size
         }
         mesh.parts.replaceAll(parts)
-
-        let resource = try MeshResource(from: mesh)
-        entity.name = "body"
-        entity.components.set(ModelComponent(mesh: resource, materials: materials))
-        entity.components.set(GroundingShadowComponent(castsShadow: true))
-        // The vertex buffer is uninitialised until the first `show`, and would
-        // render as garbage. The caller enables it once a real pose is written.
-        entity.isEnabled = false
+        return mesh
     }
 
     /// Replaces the highlights' materials (same count and order as at init), e.g.
@@ -117,19 +164,34 @@ final class AnimatedBodyMesh {
         guard highlights.count == materials.count - 1 else { return }
         materials = [materials[0]] + highlights.map { material in
             var m = material
-            m.triangleFillMode = wireframe ? .lines : .fill
+            m.triangleFillMode = style == .mesh ? .lines : .fill
             return m
         }
         entity.components[ModelComponent.self]?.materials = materials
     }
 
-    var wireframe = false {
+    /// Mesh draws the triangles' edges, Dots a small dot at every vertex, Solid the surface.
+    var style = BodyStyle.solid {
         didSet {
+            guard style != oldValue else { return }
             for index in materials.indices {
-                materials[index].triangleFillMode = wireframe ? .lines : .fill
+                materials[index].triangleFillMode = style == .mesh ? .lines : .fill
             }
-            entity.components[ModelComponent.self]?.materials = materials
+            entity.components.set(ModelComponent(mesh: style == .dots ? dotResource : meshResource, materials: materials))
+            // An outline or a point cloud casts no sensible shadow.
+            if style == .solid {
+                entity.components.set(GroundingShadowComponent(castsShadow: true))
+            } else {
+                entity.components.remove(GroundingShadowComponent.self)
+            }
+            if hasPose { upload() }
         }
+    }
+
+    /// The older on/off switch: on is Mesh, off is Solid.
+    var wireframe: Bool {
+        get { style == .mesh }
+        set { style = newValue ? .mesh : .solid }
     }
 
     /// Decodes a pose, optionally blended toward the next one, and writes it
@@ -167,7 +229,28 @@ final class AnimatedBodyMesh {
             }
         }
         center = (lo + hi) / 2
+        hasPose = true
+        upload()
+    }
 
+    /// Writes `positions` into the mesh the current style draws.
+    private func upload() {
+        if style == .dots {
+            dotMesh.withUnsafeMutableBytes(bufferIndex: 0) { raw in
+                let vertices = raw.bindMemory(to: Vertex.self)
+                let corners = Dots.corners, stride = corners.count
+                positions.withUnsafeBufferPointer { p in
+                    for (slot, vertex) in dotOrder.enumerated() {
+                        let centre = p[Int(vertex)], base = slot * stride
+                        for (k, corner) in corners.enumerated() {
+                            vertices[base + k] = Vertex(position: centre + corner * Dots.radius, normal: corner)
+                        }
+                    }
+                }
+            }
+            return
+        }
+        let count = vertexCount
         positions.withUnsafeBufferPointer { p in
             indices.withUnsafeBufferPointer { i in
                 normals.withUnsafeMutableBufferPointer { n in
@@ -175,7 +258,6 @@ final class AnimatedBodyMesh {
                 }
             }
         }
-
         mesh.withUnsafeMutableBytes(bufferIndex: 0) { raw in
             let vertices = raw.bindMemory(to: Vertex.self)
             positions.withUnsafeBufferPointer { p in
@@ -186,6 +268,26 @@ final class AnimatedBodyMesh {
                 }
             }
         }
+    }
+}
+
+/// The small octahedron Dots draws at each vertex, readable from any angle.
+enum Dots {
+    /// Half the dot's width, in metres: big enough to read, small enough not to merge.
+    static let radius: Float = 0.0065
+    static let corners: [SIMD3<Float>] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]
+    static let faces: [(UInt32, UInt32, UInt32)] = [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4),
+                                                    (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)]
+
+    /// Triangle indices for `count` octahedra stored one after another.
+    static func indices(count: Int) -> [UInt32] {
+        var out: [UInt32] = []
+        out.reserveCapacity(count * faces.count * 3)
+        for dot in 0..<UInt32(count) {
+            let base = dot * UInt32(corners.count)
+            for (a, b, c) in faces { out += [base + a, base + b, base + c] }
+        }
+        return out
     }
 }
 
@@ -233,6 +335,38 @@ enum StageBuilder {
         // SAM 3D Body meshes are not always closed; draw both sides.
         material.faceCulling = .none
         return material
+    }
+
+    /// The ball in a body style: a sphere, its wire outline, or points spread over its surface.
+    @MainActor
+    static func ballModel(radius: Float, style: BodyStyle) -> ModelComponent {
+        var material = ballMaterial
+        material.triangleFillMode = style == .mesh ? .lines : .fill
+        if style == .dots, let dots = try? sphereDots(radius: radius, count: 160) {
+            return ModelComponent(mesh: dots, materials: [material])
+        }
+        return ModelComponent(mesh: .generateSphere(radius: radius), materials: [material])
+    }
+
+    /// `count` dots spread evenly over a sphere (a Fibonacci lattice).
+    @MainActor
+    private static func sphereDots(radius: Float, count: Int) throws -> MeshResource {
+        let golden = Float.pi * (3 - Float(5).squareRoot())
+        var positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = []
+        for i in 0..<count {
+            let y = 1 - 2 * (Float(i) + 0.5) / Float(count)
+            let ring = (1 - y * y).squareRoot(), angle = golden * Float(i)
+            let centre = SIMD3(cos(angle) * ring, y, sin(angle) * ring) * radius
+            for corner in Dots.corners {
+                positions.append(centre + corner * Dots.radius * 0.8)
+                normals.append(corner)
+            }
+        }
+        var descriptor = MeshDescriptor(name: "ball-dots")
+        descriptor.positions = MeshBuffers.Positions(positions)
+        descriptor.normals = MeshBuffers.Normals(normals)
+        descriptor.primitives = .triangles(Dots.indices(count: count))
+        return try MeshResource.generate(from: [descriptor])
     }
 
     static var ballMaterial: SimpleMaterial {

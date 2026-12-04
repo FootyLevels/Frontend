@@ -209,7 +209,7 @@ struct CloudProjectStatusView: View {
             }
             HStack {
                 Toggle("Follow", isOn: Binding(get: { motion.follow }, set: { motion.follow = $0 }))
-                Toggle("Wireframe", isOn: Binding(get: { motion.wireframe }, set: { motion.wireframe = $0 }))
+                Picker("Style", selection: Binding(get: { motion.bodyStyle }, set: { motion.bodyStyle = $0 })) { ForEach(BodyStyle.allCases) { Text($0.label).tag($0) } }.pickerStyle(.menu)
             }.font(.callout)
             VideoPlayer(player: playback.player).frame(height: 210).clipShape(RoundedRectangle(cornerRadius: 8))
             Picker("Playback speed", selection: Binding(get: { playback.speed }, set: { playback.speed = $0 })) {

@@ -44,7 +44,7 @@ struct MotionInspectorPanel: View {
                     Toggle("Follow", isOn: Binding(get: { model.follow }, set: { model.follow = $0 }))
                     Toggle("Ball", isOn: Binding(get: { model.showBall }, set: { model.showBall = $0 }))
                         .disabled((model.sequence?.validBallFrames ?? 0) == 0)
-                    Toggle("Wireframe", isOn: Binding(get: { model.wireframe }, set: { model.wireframe = $0 }))
+                    Picker("Style", selection: Binding(get: { model.bodyStyle }, set: { model.bodyStyle = $0 })) { ForEach(BodyStyle.allCases) { Text($0.label).tag($0) } }.pickerStyle(.menu)
                 }
             }
         }

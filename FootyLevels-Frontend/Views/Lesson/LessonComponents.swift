@@ -9,6 +9,7 @@ protocol LessonPlayer: AnyObject, Observable {
     var stage: LessonStage { get }
     var overlays: LessonOverlays { get set }
     var mirror: Bool { get set }
+    var bodyStyle: BodyStyle { get set }
     var angle: CameraAngle { get }
     var loop: ClosedRange<Double>? { get }
     var stageRoot: Entity? { get }
