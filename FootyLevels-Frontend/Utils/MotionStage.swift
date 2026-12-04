@@ -128,6 +128,9 @@ final class AnimatedBodyMesh {
         entity.name = "body"
         entity.components.set(ModelComponent(mesh: meshResource, materials: materials))
         entity.components.set(GroundingShadowComponent(castsShadow: true))
+        if StageBuilder.isBodyTint(material.color.tint) {
+            entity.components.set(StageAppearanceComponent(materialIndex: 0, color: SL.bodyTint))
+        }
         // The vertex buffer is uninitialised until the first `show`, and would
         // render as garbage. The caller enables it once a real pose is written.
         entity.isEnabled = false
@@ -162,6 +165,10 @@ final class AnimatedBodyMesh {
     /// when the foot that works the ball changes between skills or frames.
     func setHighlightMaterials(_ highlights: [SimpleMaterial]) {
         guard highlights.count == materials.count - 1 else { return }
+        if let appearance = entity.components[StageAppearanceComponent.self],
+           materials.indices.contains(appearance.materialIndex) {
+            materials[appearance.materialIndex].color.tint = StageBuilder.resolvedColor(appearance.color)
+        }
         materials = [materials[0]] + highlights.map { material in
             var m = material
             m.triangleFillMode = style == .mesh ? .lines : .fill
@@ -174,6 +181,10 @@ final class AnimatedBodyMesh {
     var style = BodyStyle.solid {
         didSet {
             guard style != oldValue else { return }
+            if let appearance = entity.components[StageAppearanceComponent.self],
+               materials.indices.contains(appearance.materialIndex) {
+                materials[appearance.materialIndex].color.tint = StageBuilder.resolvedColor(appearance.color)
+            }
             for index in materials.indices {
                 materials[index].triangleFillMode = style == .mesh ? .lines : .fill
             }
@@ -291,6 +302,13 @@ enum Dots {
     }
 }
 
+/// Tags an entity whose material at `materialIndex` should re-resolve its dynamic
+/// `UIColor` whenever the app switches between Light and Dark Mode live.
+struct StageAppearanceComponent: Component {
+    let materialIndex: Int
+    let color: UIColor
+}
+
 // MARK: - Stage
 
 /// Builds a scene in the backend's own space — Y-up metres with the floor at
@@ -299,6 +317,57 @@ enum Dots {
 enum StageBuilder {
     /// Neutral floor lines that read on the light and the dark stage.
     static let gridTint = UIColor(light: "ABABAB", dark: "3C3C3C")
+
+    /// Last observed SwiftUI appearance, so newly built scenes match immediately.
+    @MainActor static var currentColorScheme: ColorScheme?
+
+    @MainActor
+    static func resolvedColor(_ color: UIColor, for colorScheme: ColorScheme? = nil) -> UIColor {
+        guard let active = colorScheme ?? currentColorScheme else { return color }
+        let style: UIUserInterfaceStyle = active == .dark ? .dark : .light
+        return color.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+    }
+
+    @MainActor
+    static func isBodyTint(_ color: UIColor) -> Bool {
+        if color === SL.bodyTint || color == SL.bodyTint { return true }
+        let light = SL.bodyTint.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        let dark = SL.bodyTint.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+        return color == light || color == dark
+    }
+
+    /// Re-resolves dynamic RealityKit tints (body + ground grid) when Light ↔ Dark
+    /// changes while a stage is live on screen.
+    @MainActor
+    static func refreshAppearance(of root: Entity, for colorScheme: ColorScheme) {
+        currentColorScheme = colorScheme
+        applyAppearance(to: root, for: colorScheme)
+    }
+
+    @MainActor
+    private static func applyAppearance(to entity: Entity, for colorScheme: ColorScheme) {
+        if let appearance = entity.components[StageAppearanceComponent.self],
+           var model = entity.components[ModelComponent.self],
+           model.materials.indices.contains(appearance.materialIndex) {
+            let tint = resolvedColor(appearance.color, for: colorScheme)
+            if let existing = model.materials[appearance.materialIndex] as? SimpleMaterial {
+                var fresh = existing
+                fresh.color = .init(tint: tint, texture: existing.color.texture)
+                model.materials[appearance.materialIndex] = fresh
+                entity.components.set(model)
+            } else if let existing = model.materials[appearance.materialIndex] as? UnlitMaterial {
+                var fresh = UnlitMaterial()
+                fresh.color = .init(tint: tint, texture: existing.color.texture)
+                fresh.blending = existing.blending
+                fresh.faceCulling = existing.faceCulling
+                model.materials[appearance.materialIndex] = fresh
+                entity.components.set(model)
+            }
+        }
+        for child in entity.children {
+            applyAppearance(to: child, for: colorScheme)
+        }
+    }
 
     @MainActor
     static func makeStage(content: [Entity], floorCenter: SIMD3<Float>, floorSize: Float,
@@ -316,20 +385,22 @@ enum StageBuilder {
         grid.resolution = Swift.min(4096, Swift.max(512, grid.divisions * 20))
         grid.lineWidth = 1.6
         grid.solidRadius = 0.2
-        grid.tint = gridTint
+        grid.tint = resolvedColor(gridTint)
 
         var ground: Entity?
         if let entity = try? await grid.makeEntity() {
             entity.position = SIMD3(floorCenter.x, -0.002, floorCenter.z)
+            entity.components.set(StageAppearanceComponent(materialIndex: 0, color: gridTint))
             root.addChild(entity)
             ground = entity
         }
         return (root, ground)
     }
 
+    @MainActor
     static var bodyMaterial: SimpleMaterial {
         var material = SimpleMaterial()
-        material.color = .init(tint: SL.bodyTint)
+        material.color = .init(tint: resolvedColor(SL.bodyTint))
         material.roughness = 0.75
         material.metallic = 0.04
         // SAM 3D Body meshes are not always closed; draw both sides.
@@ -421,6 +492,12 @@ final class OrbitCamera {
     let entity = Entity()
 
     var target: SIMD3<Float> = [0, 0.9, 0] { didSet { apply() } }
+    /// World-space vertical framing offset added to `target` (positive lifts the aim
+    /// point, shifting the avatar lower in the viewport away from top overlays).
+    var verticalTargetOffset: Float = 0 { didSet { apply() } }
+    /// Multiplies the effective camera distance without changing the user's zoom level,
+    /// e.g. pulling back slightly when a bottom sheet shrinks the visible stage band.
+    var distanceMultiplier: Float = 1 { didSet { apply() } }
     private(set) var yaw: Float = 0
     private(set) var pitch: Float = CameraAngle.source.orientation.pitch
     private(set) var distance: Float = 4.1
@@ -447,6 +524,18 @@ final class OrbitCamera {
         (yaw, pitch) = angle.orientation
         distance = homeDistance
         apply()
+    }
+
+    /// Moves `target` toward `point`, snapping immediately when `smoothing >= 1` or
+    /// when the player jumps more than 0.8 m (cuts, loops, seeks, initial frame) so
+    /// Follow never lags behind and leaves the avatar off-frame.
+    func track(_ point: SIMD3<Float>, smoothing: Float = 1) {
+        let alpha = Swift.min(Swift.max(smoothing, 0), 1)
+        if alpha >= 1 || simd_distance(target, point) > 0.8 {
+            target = point
+        } else {
+            target += (point - target) * alpha
+        }
     }
 
     /// Takes another camera's angle and distance but keeps this one's target,
@@ -485,7 +574,9 @@ final class OrbitCamera {
     }
 
     private func apply() {
+        let aim = target + SIMD3(0, verticalTargetOffset, 0)
+        let effectiveDistance = distance * Swift.max(distanceMultiplier, 0.25)
         let direction = SIMD3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw))
-        entity.look(at: target, from: target + direction * distance, relativeTo: nil)
+        entity.look(at: aim, from: aim + direction * effectiveDistance, relativeTo: nil)
     }
 }

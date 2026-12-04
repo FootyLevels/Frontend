@@ -63,6 +63,7 @@ struct CropEditorView: View {
                 .padding(20)
             }
             .background(SL.panel)
+            .slScreen()
             .navigationTitle("Choose the player")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -71,6 +72,7 @@ struct CropEditorView: View {
                 }
             }
         }
+        .tint(SL.tint)
     }
 
     private var canvas: some View {
@@ -101,8 +103,9 @@ struct CropEditorView: View {
                     ), format: .number)
                     .keyboardType(.numberPad)
                     .font(.system(.footnote))
+                    .foregroundStyle(SL.ink)
                     .padding(6)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 4))
+                    .background(SL.raised, in: RoundedRectangle(cornerRadius: 4))
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(SL.line))
                     .accessibilityLabel("Crop \(label.lowercased()) percent")
                 }

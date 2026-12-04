@@ -21,6 +21,7 @@ final class AppStateViewModel {
     var currentUser: UserInfo? = nil
     var isLoggedIn: IsLoggedIn = .loading
     var cloudProfile: CloudProfile?
+    var lessonAIConsent: Bool?
     var accountError: String?
     @ObservationIgnored private var accountTask: Task<Void, Never>?
 
@@ -56,6 +57,7 @@ final class AppStateViewModel {
 
                 self.accountTask?.cancel()
                 self.cloudProfile = nil
+                self.lessonAIConsent = nil
                 self.accountError = nil
 
                 if let user = Auth.auth().currentUser {
@@ -87,10 +89,45 @@ final class AppStateViewModel {
         }
     }
 
+    func loadLessonAIConsent() async throws -> Bool {
+        guard let base = ApplicationEnvironment.apiBaseURL else {
+            throw AccountAPIError.notConfigured
+        }
+        let client = try AuthenticatedAPIClient(baseURL: base, credentials: FirebaseAPICredentials.shared)
+        let profile = try await client.profile()
+        cloudProfile = profile
+        let accepted = profile.consents?.lessonAi?.accepted ?? false
+        lessonAIConsent = accepted
+        return accepted
+    }
+
+    func setLessonAIConsent(_ accepted: Bool) async throws {
+        guard let base = ApplicationEnvironment.apiBaseURL else {
+            throw AccountAPIError.notConfigured
+        }
+        let client = try AuthenticatedAPIClient(baseURL: base, credentials: FirebaseAPICredentials.shared)
+        let updated = try await client.setLessonAIConsent(accepted)
+        lessonAIConsent = updated
+    }
+
+    func deleteAccountAndData() async throws {
+        guard let base = ApplicationEnvironment.apiBaseURL else {
+            throw AccountAPIError.notConfigured
+        }
+        let uid = currentUser?.uid
+        let client = try AuthenticatedAPIClient(baseURL: base, credentials: FirebaseAPICredentials.shared)
+        try await client.deleteAccountData()
+        if let uid, let store = try? UserLessonStore(uid: uid) {
+            try? FileManager.default.removeItem(at: store.folder)
+        }
+        try signOut()
+    }
+
     func signOut() throws {
         try AuthManager.shared.signOut()
         accountTask?.cancel()
         cloudProfile = nil
+        lessonAIConsent = nil
         accountError = nil
         // The listener fires for this too; setting state here just makes the
         // transition immediate rather than waiting a frame.

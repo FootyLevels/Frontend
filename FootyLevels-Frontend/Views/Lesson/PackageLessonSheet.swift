@@ -26,11 +26,17 @@ struct PackageLessonSheet: View {
         return picked[model.stage] ?? items.first?.id
     }
 
+    private var showsHeaderSummary: Bool {
+        listHidden || model.stage == .watch
+    }
+
     var body: some View {
         let shown = dragHeight ?? layout.height(detent)
         VStack(spacing: 0) {
             header
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeaderHeight($0) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    if showsHeaderSummary { onHeaderHeight(height) }
+                }
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
@@ -76,7 +82,9 @@ struct PackageLessonSheet: View {
             PillPicker(options: LessonStage.allCases.map { .init(value: $0, label: $0.shortName, accessibility: "Stage \($0.number): \($0.rawValue)") },
                        selection: Binding(get: { model.stage }, set: { model.enter($0) }))
                 .disabled(!model.isReady)
-            current
+            if showsHeaderSummary {
+                current
+            }
             transport
             LessonScrubber(model: model)
         }
@@ -130,15 +138,16 @@ struct PackageLessonSheet: View {
         return (item.title, model.stage == .practise ? "\(item.detail) · \(item.tag)" : item.detail)
     }
 
-    /// Watch keeps its name while the row has room for it, and drops to its symbol when not.
+    /// The collapse pill uses "Full screen" when there is room, then "Hide", then its icon.
     private var transport: some View {
         ViewThatFits(in: .horizontal) {
-            transportRow(compactWatch: false)
-            transportRow(compactWatch: true)
+            transportRow(hideLabel: "Full screen")
+            transportRow(hideLabel: "Hide")
+            transportRow(hideLabel: nil)
         }
     }
 
-    private func transportRow(compactWatch: Bool) -> some View {
+    private func transportRow(hideLabel: String?) -> some View {
         HStack(spacing: 10) {
             RoundIconButton(symbol: "backward.end.fill", label: "Previous") { step(-1) }
                 .disabled(!model.isReady)
@@ -148,7 +157,7 @@ struct PackageLessonSheet: View {
                 .disabled(!model.isReady)
             Spacer(minLength: 0)
             SpeedChip(playback: model.playback, action: openView)
-            WatchButton(compact: compactWatch) { detent = .hidden }
+            HideSheetButton(label: hideLabel) { detent = .hidden }
             RoundIconButton(symbol: detent == .full ? "chevron.down" : "chevron.up",
                             label: detent == .full ? "Show less of the lesson" : "Show more of the lesson") { detent = detent.next }
         }
@@ -348,17 +357,18 @@ private struct RoundIconButton: View {
     }
 }
 
-/// Slides the sheet away so the whole video shows.
-private struct WatchButton: View {
-    let compact: Bool
+/// Slides the sheet away so the whole video or 3D stage shows.
+private struct HideSheetButton: View {
+    let label: String?
     let action: () -> Void
 
     var body: some View {
+        let compact = label == nil
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: compact ? "chevron.down.2" : "chevron.down")
                     .font(.system(.footnote, weight: .bold))
-                if !compact { Text("Watch").lineLimit(1) }
+                if let label { Text(label).lineLimit(1) }
             }
             .font(.system(.subheadline, weight: .semibold))
             .foregroundStyle(SL.ink)
@@ -369,8 +379,9 @@ private struct WatchButton: View {
             .overlay(Capsule().stroke(SL.line))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Watch the video full screen")
-        .accessibilityInputLabels(["Watch", "Watch the video full screen"])
+        .accessibilityLabel("Full screen")
+        .accessibilityHint("Hides the lesson sheet")
+        .accessibilityInputLabels(["Full screen", "Hide", "Watch full screen"])
     }
 }
 

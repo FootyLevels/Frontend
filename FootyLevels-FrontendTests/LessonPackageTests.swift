@@ -131,6 +131,22 @@ struct LessonPackageTests {
         #expect(model.stageRoot?.findEntity(named: "lesson-ghost") != nil)
     }
 
+    @Test func overFakeAdaptsToPackageLessonPlayer() async throws {
+        let package = try LessonPackage.overFake()
+        #expect(package.document.id == "over-fake")
+        #expect(package.document.skills.count == 1)
+        let skill = package.document.skills[0]
+        #expect(skill.phases.count == 7)
+        #expect(skill.drills.count == 5)
+        #expect(skill.challenges.count == 4)
+
+        let model = try PackageLessonModel.overFake()
+        await model.load()
+        defer { model.teardown() }
+        #expect(model.state == .ready)
+        #expect(model.stageRoot?.findEntity(named: "lesson-body") != nil)
+    }
+
     @Test func readingsFollowThePhases() async throws {
         let model = try await loaded("chop-and-spin")
         defer { model.teardown() }

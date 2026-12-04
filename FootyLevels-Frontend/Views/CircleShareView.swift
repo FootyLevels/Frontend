@@ -40,12 +40,16 @@ struct CircleShareView: View {
                     Button { confirmShare = true } label: {
                         if model.isWorking {
                             HStack(spacing: 8) {
-                                SLActivityIndicator(size: 16)
+                                SLActivityIndicator(size: 16, color: SL.onGreen)
                                 Text("Sharing attempt…")
                             }
                         }
                         else { Label("Review and share", systemImage: "person.3") }
-                    }.buttonStyle(.slPrimary).disabled(!valid || model.isWorking)
+                    }
+                    .buttonStyle(.slPrimaryWide)
+                    .disabled(!valid || model.isWorking)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                 }
             }
             .scrollContentBackground(.hidden).background(SL.page).slScreen()
@@ -96,15 +100,52 @@ struct CircleShareView: View {
                 Button {
                     if projectID != project.id { model.clearMotionSelection(); projectID = project.id }
                 } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(project.title).font(.callout.weight(.semibold))
-                            if let media = project.preparedMedia { Text(CommunityValidation.timeLabel(media.duration)).font(.caption.monospacedDigit()).foregroundStyle(SL.muted) }
+                    HStack(spacing: 12) {
+                        ZStack {
+                            SL.videoStage
+                            if let image = model.thumbnails[project.id] {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFill()
+                            } else {
+                                Image(systemName: "film")
+                                    .font(.callout)
+                                    .foregroundStyle(SL.videoMuted)
+                            }
                         }
-                        Spacer()
-                        Image(systemName: projectID == project.id ? "checkmark.circle.fill" : "circle").foregroundStyle(SL.green).accessibilityHidden(true)
-                    }.foregroundStyle(SL.ink).frame(minHeight: 44)
-                }.accessibilityAddTraits(projectID == project.id ? .isSelected : [])
+                        .frame(width: 44, height: 58)
+                        .clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(project.title)
+                                .font(.callout.weight(.semibold))
+                                .lineLimit(2)
+                            if let metadata = metadataLine(for: project) {
+                                Text(metadata)
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(SL.muted)
+                                    .lineLimit(1)
+                            }
+                            if let label = project.label, !label.isEmpty {
+                                Text(label)
+                                    .font(.caption)
+                                    .foregroundStyle(SL.muted)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: projectID == project.id ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(projectID == project.id ? SL.green : SL.muted)
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(SL.ink)
+                    .frame(minHeight: 58)
+                }
+                .accessibilityAddTraits(projectID == project.id ? .isSelected : [])
+                .task(id: "\(project.id)-\(project.inputRevision)") {
+                    await model.loadThumbnail(for: project)
+                }
             }
             if model.nextCursor != nil {
                 Button("Load more videos") { Task { await model.load(more: true) } }.disabled(model.isLoading)
@@ -113,5 +154,16 @@ struct CircleShareView: View {
                 Label("Refresh videos", systemImage: "arrow.clockwise")
             }.disabled(model.isLoading || model.isWorking)
         }.disabled(model.isWorking)
+    }
+
+    private func metadataLine(for project: CloudProject) -> String? {
+        var parts: [String] = []
+        if let media = project.preparedMedia {
+            parts.append(CommunityValidation.timeLabel(media.duration))
+        }
+        if let created = model.createdDates[project.id] {
+            parts.append(created.formatted(date: .abbreviated, time: .shortened))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

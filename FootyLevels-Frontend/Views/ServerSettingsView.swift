@@ -23,50 +23,89 @@ struct ServerSettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("http://192.168.1.42:8000", text: $address)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .onChange(of: address) { _, _ in result = nil }
-                } header: {
-                    Text("Server Address")
-                } footer: {
-                    Text(instructions)
-                }
-
-                if !suggestions.isEmpty {
-                    Section("Reported by the Server") {
-                        ForEach(suggestions, id: \.self) { url in
-                            Button(url) { address = url }
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Eyebrow(text: "SERVER ADDRESS", color: SL.muted)
+                        TextField("http://192.168.1.42:8000", text: $address)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .onChange(of: address) { _, _ in result = nil }
+                            .slField()
+                        Text(instructions)
+                            .font(.footnote)
+                            .foregroundStyle(SL.muted)
                     }
-                }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .slPanel()
 
-                if let result {
-                    Section { resultRow(result) }
-                }
-
-                Section {
-                    Button {
-                        Task { await testAndSave() }
-                    } label: {
-                        HStack {
-                            Text("Test and Save")
-                            if isTesting {
-                                Spacer()
-                                ProgressView()
+                    if !suggestions.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Eyebrow(text: "REPORTED BY THE SERVER", color: SL.muted)
+                            ForEach(suggestions, id: \.self) { url in
+                                Button {
+                                    address = url
+                                } label: {
+                                    HStack {
+                                        Text(url)
+                                            .font(.subheadline.monospaced())
+                                            .foregroundStyle(SL.ink)
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                        Spacer()
+                                        Image(systemName: "arrow.up.left")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(SL.muted)
+                                    }
+                                    .padding(12)
+                                    .frame(minHeight: 44)
+                                    .background(SL.raised, in: RoundedRectangle(cornerRadius: 10))
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(SL.cardBorder))
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .slPanel()
                     }
-                    .disabled(isTesting || ServerSettings.normalize(address) == nil)
 
-                    #if targetEnvironment(simulator)
-                    Button("Use This Mac (127.0.0.1)") { address = ServerSettings.defaultAddress }
-                    #endif
+                    if let result {
+                        resultRow(result)
+                            .padding(16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .slPanel()
+                    }
+
+                    VStack(spacing: 12) {
+                        Button {
+                            Task { await testAndSave() }
+                        } label: {
+                            HStack(spacing: 8) {
+                                if isTesting {
+                                    SLActivityIndicator(size: 16, color: SL.onGreen)
+                                }
+                                Text(isTesting ? "Testing connection…" : "Test and Save")
+                            }
+                        }
+                        .buttonStyle(.slPrimaryWide)
+                        .disabled(isTesting || ServerSettings.normalize(address) == nil)
+
+                        #if targetEnvironment(simulator)
+                        Button("Use This Mac (127.0.0.1)") {
+                            address = ServerSettings.defaultAddress
+                        }
+                        .buttonStyle(.slSecondary)
+                        .frame(maxWidth: .infinity)
+                        #endif
+                    }
                 }
+                .padding(18)
             }
+            .background(SL.page)
+            .slScreen()
             .navigationTitle("Server")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -75,13 +114,14 @@ struct ServerSettingsView: View {
                 }
             }
         }
+        .tint(SL.tint)
     }
 
     private var instructions: String {
         #if targetEnvironment(simulator)
         "The Simulator reaches a server on this Mac at 127.0.0.1 in the default local mode."
         #else
-        "On the server machine run: bash scripts/serve_lan.sh — then enter the address it prints. The server must be in lan mode, and this device on the same network."
+        "Enter the local network address shown by your FootyLevels server. Both devices need to be on the same Wi-Fi network."
         #endif
     }
 
@@ -91,16 +131,17 @@ struct ServerSettingsView: View {
         case .success(let health):
             VStack(alignment: .leading, spacing: 4) {
                 Label("Connected", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(AppTheme.primaryColor)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(SL.good)
                 if let network = health.network {
                     Text("Network mode: \(network.mode)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SL.muted)
                 }
             }
         case .failure(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(AppTheme.errorColor)
+                .foregroundStyle(SL.errorText)
                 .font(.subheadline)
         }
     }

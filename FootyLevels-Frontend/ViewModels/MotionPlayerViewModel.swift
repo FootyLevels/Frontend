@@ -36,7 +36,13 @@ final class MotionPlayerViewModel {
     var angle: CameraAngle = .source
 
     var showBall = true { didSet { updateBall(frame: currentFrame, next: currentFrame, blend: 0) } }
-    var follow = true
+    var follow = true {
+        didSet {
+            if follow, let body, body.entity.isEnabled {
+                camera.track(body.center, smoothing: 1)
+            }
+        }
+    }
     /// How the body and ball are drawn; shared by every 3D screen.
     var bodyStyle = BodyStyle.saved { didSet { BodyStyle.saved = bodyStyle; applyBodyStyle() } }
     /// The older on/off switch: on is Mesh, off is Solid.
@@ -334,7 +340,7 @@ final class MotionPlayerViewModel {
             body.entity.isEnabled = true
             // A new shot has a new origin, so re-frame even when not following.
             if follow || lastShot != a.shot {
-                camera.target = body.center
+                camera.track(body.center, smoothing: 1)
             }
             lastShot = a.shot
         } else {

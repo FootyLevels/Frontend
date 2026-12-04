@@ -28,7 +28,7 @@ final class PackageLessonModel {
     private(set) var skill: LessonDocument.Skill
     var overlays = LessonOverlays() { didSet { lastGhostTime = -1; redraw() } }
     /// Flips the video and the 3D, to learn the move on the other foot.
-    var mirror = false { didSet { stageRoot?.scale.x = mirror ? -1 : 1; redraw() } }
+    var mirror = false { didSet { stageRoot?.scale.x = mirror ? -1 : 1; hasTrackedTarget = false; redraw() } }
     /// How the body, its ghost and the ball are drawn; shared by every 3D screen.
     var bodyStyle = BodyStyle.saved { didSet { BodyStyle.saved = bodyStyle; applyBodyStyle() } }
     var angle: CameraAngle = .source
@@ -65,6 +65,8 @@ final class PackageLessonModel {
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var streaming: Task<Void, Never>?
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var hasTrackedTarget = false
+    @ObservationIgnored private var skipRange: ClosedRange<Double>?
 
     private static let ballColor = SL.overlaySecond
     private static let standColor = SL.overlayFirst
@@ -79,6 +81,10 @@ final class PackageLessonModel {
 
     static func load(_ url: URL) throws -> PackageLessonModel {
         PackageLessonModel(package: try LessonPackage.load(url))
+    }
+
+    static func overFake() throws -> PackageLessonModel {
+        PackageLessonModel(package: try LessonPackage.overFake())
     }
 
     private var analysis: LessonAnalysis { package.analysis }
@@ -214,8 +220,10 @@ final class PackageLessonModel {
         guard let next = package.document.skills.first(where: { $0.id == skillID }), next.id != skill.id else { return }
         skill = next
         loop = nil
+        skipRange = nil
         stopAt = nil
         lastGhostTime = -1
+        hasTrackedTarget = false
         applyRoles()
         enter(stage)
     }
@@ -224,6 +232,8 @@ final class PackageLessonModel {
     /// its first phase, and Practise and Test start still.
     func enter(_ stage: LessonStage) {
         self.stage = stage
+        skipRange = nil
+        hasTrackedTarget = false
         show(.source)
         switch stage {
         case .watch:
@@ -247,6 +257,8 @@ final class PackageLessonModel {
     func focus(on phase: LessonDocument.Phase) {
         overlays = phase.ov?.lessonOverlays ?? LessonOverlays()
         if let angle = phase.angle { show(angle) }
+        skipRange = nil
+        hasTrackedTarget = false
         loop = phase.start...phase.end
         freeze(at: phase.key)
     }
@@ -265,6 +277,10 @@ final class PackageLessonModel {
     private func tick(_ seconds: Double) {
         var t = seconds.isFinite ? seconds : 0
         if isPlaying {
+            if let skip = skipRange, t > skip.lowerBound, t < skip.upperBound {
+                t = skip.upperBound
+                playback.seek(to: t)
+            }
             // Stay inside the loop, or else inside the selected skill.
             let bounds = loop ?? skill.range
             if t >= bounds.upperBound - 0.01 || t < bounds.lowerBound - 0.1 {
@@ -280,10 +296,12 @@ final class PackageLessonModel {
         render(at: t)
     }
 
-    /// Plays `range` on a loop at `rate`.
-    func play(_ range: ClosedRange<Double>, rate: Float) {
+    /// Plays `range` on a loop at `rate`, optionally skipping a dead range inside it.
+    func play(_ range: ClosedRange<Double>, rate: Float, skip: ClosedRange<Double>? = nil) {
         loop = range
+        skipRange = skip
         stopAt = nil
+        hasTrackedTarget = false
         playback.speed = rate
         playback.seek(to: range.lowerBound)
         playback.player.rate = rate
@@ -292,7 +310,9 @@ final class PackageLessonModel {
     /// Plays from `time` without a loop, stopping at `stop` if given.
     func play(from time: Double, rate: Float, stopAt stop: Double? = nil) {
         loop = nil
+        skipRange = nil
         stopAt = stop
+        hasTrackedTarget = false
         playback.speed = rate
         playback.seek(to: time)
         playback.player.rate = rate
@@ -300,6 +320,7 @@ final class PackageLessonModel {
 
     func freeze(at time: Double) {
         stopAt = nil
+        hasTrackedTarget = false
         playback.pause()
         playback.seek(to: time)
         render(at: time)
@@ -386,6 +407,7 @@ final class PackageLessonModel {
         ball.isEnabled = position != nil
         if let position { ball.position = position }
 
+        let previousFrame = lastFrame
         if i != lastFrame {
             lastFrame = i
             updateReadings(frame: i, phase: current)
@@ -395,8 +417,12 @@ final class PackageLessonModel {
         }
         if overlays.follow {
             let c = analysis.frames.com[i]
-            let goal = SIMD3<Float>(mirror ? -c[0] : c[0], 0.8, c[2])
-            camera.target += (goal - camera.target) * 0.15
+            let goal = SIMD3<Float>(mirror ? -c[0] : c[0], 0.9, c[2])
+            let jumped = previousFrame < 0 || abs(i - previousFrame) > 4
+                || package.shotIndex(ofFrame: i) != package.shotIndex(ofFrame: previousFrame)
+            let snap = !isPlaying || !hasTrackedTarget || jumped
+            camera.track(goal, smoothing: snap ? 1 : 0.5)
+            hasTrackedTarget = true
         }
     }
 

@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PhotosUI
 import SwiftUI
+import UIKit
 
 struct PendingClip: Identifiable {
     let id = UUID()
@@ -10,12 +11,146 @@ struct PendingClip: Identifiable {
     let duration: Double
 }
 
+/// Session-scoped in-memory cache for private clip preview thumbnails and upload timestamps.
+/// Clears automatically whenever the signed-in account changes so private media never leaks.
+@MainActor
+final class CloudProjectPreviewCache {
+    static let shared = CloudProjectPreviewCache()
+
+    private var ownerUID: String?
+    private var thumbnails: [String: UIImage] = [:]
+    private var thumbnailOrder: [String] = []
+    private var createdDates: [String: Date] = [:]
+    private var inFlight: [String: Task<UIImage?, Never>] = [:]
+    private let maxThumbnails = 48
+
+    private init() {}
+
+    func syncSession() {
+        let currentUID = FirebaseAPICredentials.shared.currentSession?.uid
+        if currentUID != ownerUID {
+            clear()
+            ownerUID = currentUID
+        }
+    }
+
+    func clear() {
+        inFlight.values.forEach { $0.cancel() }
+        inFlight.removeAll()
+        thumbnails.removeAll()
+        thumbnailOrder.removeAll()
+        createdDates.removeAll()
+        ownerUID = nil
+    }
+
+    func cachedThumbnail(for project: CloudProject) -> UIImage? {
+        syncSession()
+        guard ownerUID == project.ownerId,
+              let key = project.preparedMedia?.previews.first?.asset.sha256 else { return nil }
+        return thumbnails[key]
+    }
+
+    func thumbnail(for project: CloudProject) async -> UIImage? {
+        syncSession()
+        guard project.state == "ready",
+              let preview = project.preparedMedia?.previews.first,
+              let session = FirebaseAPICredentials.shared.currentSession,
+              session.uid == project.ownerId,
+              let apiURL = ApplicationEnvironment.apiBaseURL else { return nil }
+
+        let key = preview.asset.sha256
+        if let cached = thumbnails[key] { return cached }
+        if let existing = inFlight[key] { return await existing.value }
+
+        let expectedUID = session.uid
+        let task = Task<UIImage?, Never> {
+            do {
+                let client = try CloudReconstructionClient(
+                    apiURL: apiURL,
+                    credentials: FirebaseAPICredentials.shared,
+                    environment: .current
+                )
+                let assets = try client.preparedAssets(project: project)
+                defer { assets.close() }
+                let data = try await assets.data(file: "preview-00")
+                guard !Task.isCancelled,
+                      FirebaseAPICredentials.shared.currentSession?.uid == expectedUID else { return nil }
+                return UIImage(data: data)
+            } catch {
+                return nil
+            }
+        }
+        inFlight[key] = task
+        let image = await task.value
+        inFlight[key] = nil
+
+        syncSession()
+        guard let image, ownerUID == expectedUID else { return nil }
+        storeThumbnail(image, forKey: key)
+        return image
+    }
+
+    func cachedDates(for ownerID: String) -> [String: Date] {
+        syncSession()
+        guard ownerUID == ownerID else { return [:] }
+        return createdDates
+    }
+
+    func refreshCreatedDates(ownerID: String) async -> [String: Date] {
+        syncSession()
+        guard let session = FirebaseAPICredentials.shared.currentSession,
+              session.uid == ownerID,
+              let apiURL = ApplicationEnvironment.apiBaseURL else { return [:] }
+
+        struct MetadataPage: Decodable {
+            struct Item: Decodable {
+                let id: String
+                let createdAt: String?
+            }
+            let items: [Item]
+        }
+
+        do {
+            let api = try AuthenticatedAPIClient(baseURL: apiURL, credentials: FirebaseAPICredentials.shared)
+            let data = try await api.request("GET", path: "/api/projects?limit=50")
+            guard !Task.isCancelled,
+                  FirebaseAPICredentials.shared.currentSession?.uid == ownerID else { return [:] }
+            let page = try JSONDecoder().decode(MetadataPage.self, from: data)
+            syncSession()
+            guard ownerUID == ownerID else { return [:] }
+            for item in page.items {
+                if let raw = item.createdAt,
+                   let date = ISO8601DateFormatter.fractional.date(from: raw)
+                    ?? ISO8601DateFormatter().date(from: raw) {
+                    createdDates[item.id] = date
+                }
+            }
+            return createdDates
+        } catch {
+            return createdDates
+        }
+    }
+
+    private func storeThumbnail(_ image: UIImage, forKey key: String) {
+        if thumbnails[key] == nil {
+            thumbnailOrder.append(key)
+            if thumbnailOrder.count > maxThumbnails, let oldest = thumbnailOrder.first {
+                thumbnailOrder.removeFirst()
+                thumbnails.removeValue(forKey: oldest)
+            }
+        }
+        thumbnails[key] = image
+    }
+}
+
 @MainActor
 @Observable
 final class CloudUploadsViewModel {
     var projects: [CloudProject] = []
     var deletions: [CloudDeletion] = []
     var drafts: [UploadDraft] = []
+    var thumbnails: [String: UIImage] = [:]
+    var createdDates: [String: Date] = [:]
     var pending: PendingClip?
     var errorMessage: String?
     var isLoading = false
@@ -65,11 +200,40 @@ final class CloudUploadsViewModel {
             deletions = loadedDeletions
             errorMessage = nil
             connectedAt = .now
+            hydrateCachedMetadata(generation: generation)
         } catch {
             guard !isCancelledRefresh(error), generation == projectRefreshGeneration,
                   coordinator === self.coordinator else { return }
             errorMessage = error.localizedDescription
             connectedAt = nil
+        }
+    }
+
+    func loadThumbnail(for project: CloudProject) async {
+        if let cached = CloudProjectPreviewCache.shared.cachedThumbnail(for: project) {
+            thumbnails[project.id] = cached
+            return
+        }
+        if let image = await CloudProjectPreviewCache.shared.thumbnail(for: project) {
+            thumbnails[project.id] = image
+        }
+    }
+
+    private func hydrateCachedMetadata(generation: UInt64) {
+        guard let ownerID = projects.first?.ownerId else { return }
+        for project in projects {
+            if let cached = CloudProjectPreviewCache.shared.cachedThumbnail(for: project) {
+                thumbnails[project.id] = cached
+            }
+        }
+        let cachedDates = CloudProjectPreviewCache.shared.cachedDates(for: ownerID)
+        if !cachedDates.isEmpty {
+            createdDates.merge(cachedDates) { _, new in new }
+        }
+        Task { [weak self] in
+            let dates = await CloudProjectPreviewCache.shared.refreshCreatedDates(ownerID: ownerID)
+            guard let self, generation == self.projectRefreshGeneration, !dates.isEmpty else { return }
+            self.createdDates.merge(dates) { _, new in new }
         }
     }
 

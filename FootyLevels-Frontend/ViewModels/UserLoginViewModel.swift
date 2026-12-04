@@ -14,29 +14,55 @@ final class UserLoginViewModel{
     var email: String = ""
     var password:String = ""
     var errorMessage: String? = nil
+    var resetMessage: String? = nil
     var isLoading: Bool = false
-    
+    var isResettingPassword: Bool = false
+
     func loginWithEmail() async -> UserInfo?{
+        guard !isLoading, !isResettingPassword else { return nil }
         // Reset error at start of attempt
         self.errorMessage = nil
+        self.resetMessage = nil
         self.isLoading = true
         defer { self.isLoading = false } // Turn off loading when function finishes
-        
+
         // Basic Validation
         guard !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !password.isEmpty else {
             self.errorMessage = "Please fill in all fields."
             return nil
         }
-        
+
         do {
-            let user = try await AuthManager.shared.loginWithEmail(email: email, password: password)
+            let user = try await AuthManager.shared.loginWithEmail(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
             return user
         } catch {
             self.errorMessage = Self.message(for: error)
         }
 
         return nil
+    }
+
+    func sendPasswordReset() async {
+        guard !isLoading, !isResettingPassword else { return }
+        self.errorMessage = nil
+        self.resetMessage = nil
+
+        let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            self.errorMessage = "Enter your email address above, then tap Forgot password?."
+            return
+        }
+
+        self.isResettingPassword = true
+        defer { self.isResettingPassword = false }
+
+        do {
+            try await AuthManager.shared.sendPasswordReset(to: trimmed)
+            self.resetMessage = "Password reset email sent to \(trimmed). Check your inbox."
+        } catch {
+            self.errorMessage = Self.message(for: error)
+        }
     }
 
     /// Maps a Firebase error to something worth showing a person.
@@ -69,9 +95,14 @@ final class UserLoginViewModel{
     }
     
     func signInWithGoogle() async throws -> UserInfo?{
+        guard !isLoading else { return nil }
+        self.errorMessage = nil
+        self.isLoading = true
+        defer { self.isLoading = false }
+
         let token = try await GoogleService().signInWithGoogle()
         let userInfo = try await AuthManager.shared.signInWithGoogle(token: token)
-        
+
         return userInfo
     }
     

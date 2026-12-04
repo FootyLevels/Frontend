@@ -172,6 +172,29 @@ struct LessonDocument: Decodable {
             case rangeValues = "range", watchValues = "watch"
         }
 
+        init(id: String, name: String, short: String, tab: String, ballFoot: Side, ballLeavesGround: Bool? = nil,
+             range: ClosedRange<Double>, watch: ClosedRange<Double>, watchTitle: String? = nil, intro: String,
+             notice: [Notice] = [], adds: String? = nil, unsure: [String]? = nil, breakdownIntro: String? = nil,
+             phases: [Phase], drills: [Drill], challenges: [Challenge] = []) {
+            self.id = id
+            self.name = name
+            self.short = short
+            self.tab = tab
+            self.ballFoot = ballFoot
+            self.ballLeavesGround = ballLeavesGround
+            self.rangeValues = [range.lowerBound, range.upperBound]
+            self.watchValues = [watch.lowerBound, watch.upperBound]
+            self.watchTitle = watchTitle
+            self.intro = intro
+            self.notice = notice
+            self.adds = adds
+            self.unsure = unsure
+            self.breakdownIntro = breakdownIntro
+            self.phases = phases
+            self.drills = drills
+            self.challenges = challenges
+        }
+
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             id = try c.decode(String.self, forKey: .id)
@@ -287,6 +310,17 @@ struct LessonDocument: Decodable {
             case id, title, lvl, reps, how, checks
             case modelValues = "model"
         }
+
+        init(id: String, title: String, lvl: String, reps: Int, how: String, model: ClosedRange<Double>,
+             rate: Float, checks: [String]) {
+            self.id = id
+            self.title = title
+            self.lvl = lvl
+            self.reps = reps
+            self.how = how
+            self.modelValues = [model.lowerBound, model.upperBound, Double(rate)]
+            self.checks = checks
+        }
     }
 
     enum Challenge: Decodable {
@@ -397,5 +431,226 @@ struct LessonAnalysis: Decodable {
             let end: Int
         }
         let plants: [Plant]
+    }
+}
+
+// MARK: - Over Fake adapter
+
+extension LessonPackage {
+    /// Adapts the bundled Over Fake lesson (`OverFake.bundle`) into a `LessonPackage`
+    /// so Lesson 1 uses the exact same full-bleed `PackageLessonView` player, sheet,
+    /// View options, and floating watch island as every packaged lesson.
+    static func overFake(bundle: Bundle = .main) throws -> LessonPackage {
+        guard let url = bundle.url(forResource: "OverFake", withExtension: "bundle") else {
+            throw LoadError.missing("OverFake.bundle")
+        }
+        let lesson = try SkillLesson.bundled()
+        let n = lesson.frameCount
+
+        let shotSplit = Swift.min(Swift.max(Int((lesson.shots[1].start * lesson.fps).rounded()), 1), n - 1)
+        let analysisShots: [LessonAnalysis.Shot] = [
+            .init(start: 0, end: shotSplit, camera: nil, ballTrusted: true),
+            .init(start: shotSplit, end: n, camera: nil, ballTrusted: true),
+        ]
+
+        var plants: [LessonAnalysis.Events.Plant] = []
+        for (foot, flags) in [(LessonDocument.Side.left, lesson.frames.leftPlanted),
+                              (LessonDocument.Side.right, lesson.frames.rightPlanted)] {
+            var i = 0
+            while i < n {
+                guard flags[i] == 1 else { i += 1; continue }
+                let shot = lesson.shot(ofFrame: i)
+                var end = i
+                while end + 1 < n, flags[end + 1] == 1, lesson.shot(ofFrame: end + 1) == shot { end += 1 }
+                if end - i >= 3 {
+                    plants.append(.init(foot: foot, start: i, end: end))
+                }
+                i = end + 1
+            }
+        }
+
+        let f = lesson.frames
+        let analysis = LessonAnalysis(
+            fps: lesson.fps,
+            frameCount: n,
+            duration: lesson.duration,
+            shots: analysisShots,
+            ballDiameter: lesson.ball.diameter,
+            frames: .init(
+                com: f.com,
+                comDropCm: f.comDropCm,
+                weight: f.weight,
+                left: f.left,
+                right: f.right,
+                leftPlanted: f.leftPlanted,
+                rightPlanted: f.rightPlanted,
+                yaw: f.yaw,
+                ball: lesson.ball.positions,
+                ballSpeed: f.ballSpeed,
+                valid: Array(repeating: 1, count: n),
+                ballAir: Array(repeating: 0, count: n),
+                legSwap: Array(repeating: 0, count: n)
+            ),
+            events: .init(plants: plants)
+        )
+
+        func viewString(_ angle: CameraAngle?) -> String? {
+            switch angle {
+            case .source: return "video"
+            case .right, .left: return "side"
+            case .back: return "behind"
+            case .above: return "top"
+            case nil: return nil
+            }
+        }
+
+        func confString(_ conf: LessonConfidence?) -> String? {
+            switch conf {
+            case .high: return "high"
+            case .medium: return "medium"
+            case .low: return "low"
+            case nil: return nil
+            }
+        }
+
+        let notice: [LessonDocument.Notice] = OverFakeLessonContent.watchMoments.map { moment in
+            let content = OverFakeLessonContent.phase(moment.phase)
+            let measured = content.shows(lesson)
+            let text = measured.isEmpty ? content.watch : "\(content.watch) \(measured)"
+            return .init(t: moment.time, title: content.name, text: text)
+        }
+
+        let phases: [LessonDocument.Phase] = lesson.phases
+            .filter { $0.shot == 1 && $0.id != "pause" }
+            .map { phase in
+                let content = OverFakeLessonContent.phase(phase.id)
+                let ov = LessonDocument.Overlays(
+                    prints: content.overlays.footprints,
+                    paths: content.overlays.paths,
+                    ghost: content.overlays.ghost,
+                    arrow: content.overlays.direction,
+                    follow: content.overlays.follow
+                )
+                return .init(
+                    id: phase.id,
+                    name: content.name,
+                    start: phase.start,
+                    end: phase.end,
+                    key: phase.key,
+                    cue: content.cue,
+                    video: content.watch,
+                    shows: content.shows(lesson),
+                    conf: confString(content.confidence),
+                    why: content.confidenceWhy.isEmpty ? nil : content.confidenceWhy,
+                    ov: ov,
+                    focus: nil,
+                    view: viewString(content.angle),
+                    turn: phase.id == "change"
+                )
+            }
+
+        let drills: [LessonDocument.Drill] = OverFakeLessonContent.drills.map { drill in
+            .init(
+                id: drill.id,
+                title: drill.title,
+                lvl: drill.level,
+                reps: drill.reps,
+                how: drill.how,
+                model: drill.start...drill.end,
+                rate: drill.rate,
+                checks: drill.checks
+            )
+        }
+
+        let passTime = lesson.time(ofFrame: lesson.events.pass.frame)
+        let plantTime = lesson.time(ofFrame: lesson.events.plant.frame)
+        let predictTime = 6.78
+        let challenges: [LessonDocument.Challenge] = [
+            .choice(.init(
+                t: passTime,
+                title: "Which foot steps across?",
+                prompt: "Frozen mid-step. Which foot is swinging across the ball?",
+                options: ["The front (standing) foot", "The back (stepping) foot"],
+                answer: 1,
+                explain: "The stepping foot (orange) swings across while the front foot (blue) holds your weight.",
+                play: [4.1, 4.9, 0.5],
+                view: "video"
+            )),
+            .tap(.init(
+                from: 4.15,
+                target: plantTime,
+                label: "Plant!",
+                rate: 0.25,
+                tolerance: 0.12,
+                title: "Tap when the foot lands",
+                prompt: "Plays at quarter speed. Tap Plant! the moment the stepping foot lands past the ball.",
+                explain: "Landing past the ball sells the fake before you turn."
+            )),
+            .choice(.init(
+                t: predictTime,
+                title: "What happens next?",
+                prompt: "Frozen with weight loaded on the planted foot. Predict the next movement.",
+                options: [
+                    "He keeps going the way his weight is moving",
+                    "He turns back and takes the ball the other way with his other foot",
+                    "He drags the ball back with the sole of the planted foot",
+                ],
+                answer: 1,
+                explain: "Loading the planted foot is the fake: he turns about \(Int(lesson.events.turn.degrees.rounded()))° in half a second and the front foot takes the ball away.",
+                play: [predictTime, 7.8, 0.5],
+                view: "video"
+            )),
+            .order(.init(
+                title: "Put the moves in order",
+                prompt: "Tap the moments in the order they happen.",
+                ids: OverFakeLessonContent.order,
+                shuffled: ["change", "sell", "go", "setup", "plant", "shift", "step"]
+            )),
+        ]
+
+        let skill = LessonDocument.Skill(
+            id: "over-fake",
+            name: "The over fake",
+            short: "The over fake",
+            tab: "The over fake",
+            ballFoot: .right,
+            ballLeavesGround: false,
+            range: 0...lesson.duration,
+            watch: 0...3.0,
+            watchTitle: "Watch it at match speed",
+            intro: "Shape one way, step across the ball, then take it the other way. Watch it at full speed, then break down each step.",
+            notice: notice,
+            adds: "Turn the 3D camera to see which foot carries the weight. Orange is the stepping foot, blue the front foot.",
+            unsure: [
+                "The defender isn't reconstructed, and the fast match-speed section is the least precise part of the 3D.",
+                "Weight between the feet is estimated from body position rather than measured force.",
+            ],
+            breakdownIntro: "Seven moments, in order. Open one to freeze on it; play it to loop it at half speed.",
+            phases: phases,
+            drills: drills,
+            challenges: challenges
+        )
+
+        let document = LessonDocument(
+            schemaVersion: 1,
+            id: "over-fake",
+            title: "The over fake",
+            accent: "fake",
+            subtitle: "Shape one way, step across the ball, then take it the other way.",
+            videoLabel: "Original over fake tutorial video",
+            sourceNote: "Built from one tutorial clip and its 3D reconstruction.",
+            shots: [
+                .init(start: lesson.shots[0].start, end: lesson.shots[0].end, label: "Full-speed demo", quality: "medium"),
+                .init(start: lesson.shots[1].start, end: lesson.shots[1].end, label: "Slow tutorial", quality: "high"),
+            ],
+            skills: [skill],
+            catalog: CatalogItem.overFake.catalog
+        )
+
+        let footSets = FootSets(left: lesson.footSets.left, right: lesson.footSets.right)
+        let package = LessonPackage(url: url, document: document, analysis: analysis, footSets: footSets)
+        let maxFootVertex = Int((footSets.left + footSets.right).max() ?? 0) + 1
+        try package.check(meshVertexCount: maxFootVertex)
+        return package
     }
 }

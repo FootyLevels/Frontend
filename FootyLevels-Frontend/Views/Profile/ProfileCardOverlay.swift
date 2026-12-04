@@ -5,14 +5,16 @@ import SwiftUI
 /// Closing runs it backwards and hands back to the button.
 struct ProfileCardOverlay: View {
     let user: UserInfo?
+    var appState: AppStateViewModel? = nil
     /// The button the card grows from, in screen coordinates.
     let origin: CGRect
     let onClose: () -> Void
     let onLogOut: () -> Void
 
     @State private var expanded = false
-    @State private var cardHeight: CGFloat = 320
+    @State private var cardHeight: CGFloat = 380
     @State private var stats = ProfileStats()
+    @State private var showingAccountData = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let avatarSize: CGFloat = 96
@@ -24,16 +26,26 @@ struct ProfileCardOverlay: View {
         GeometryReader { geo in
             let width = geo.size.width - 32
             let left = Swift.max(16, Swift.min(origin.maxX - width, geo.size.width - 16 - width))
+            let maxTop = Swift.max(geo.safeAreaInsets.top + 8, geo.size.height - cardHeight - geo.safeAreaInsets.bottom - 16)
+            let topY = Swift.max(geo.safeAreaInsets.top + 8, Swift.min(origin.minY, maxTop))
             ZStack(alignment: .topLeading) {
                 backdrop
                 card(width: width, left: left)
-                    .offset(x: left, y: origin.minY)
+                    .offset(x: left, y: topY)
             }
         }
         .ignoresSafeArea()
         .task {
             stats = ProfileStats.onThisPhone()
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : morph) { expanded = true }
+        }
+        .sheet(isPresented: $showingAccountData) {
+            if let appState {
+                AccountDataSheet(appState: appState) {
+                    showingAccountData = false
+                    onClose()
+                }
+            }
         }
     }
 
@@ -84,23 +96,16 @@ struct ProfileCardOverlay: View {
 
     private var details: some View {
         VStack(spacing: 0) {
-            // Each side gets the space beside the photo, so its words stay on one line.
+            // Top bar beside the centered avatar: sign-in method on the left, close button on the right.
             HStack(alignment: .top, spacing: 0) {
                 signIn
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Color.clear.frame(width: avatarSize + 12, height: 1)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text("\(stats.repsLogged)")
-                        .font(.system(size: 32, weight: .medium).monospacedDigit())
-                        .tracking(-0.6)
-                    Text("reps logged")
-                        .font(.system(.footnote))
-                        .foregroundStyle(SL.muted)
+                HStack {
+                    Spacer(minLength: 0)
+                    closeButton
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .accessibilityElement(children: .combine)
             }
             .frame(height: avatarSize, alignment: .top)
             .padding(.top, avatarTop)
@@ -114,28 +119,68 @@ struct ProfileCardOverlay: View {
                 Text(stats.mostPractised.map { "Most practised: \($0)" } ?? "No reps logged yet")
                     .font(.system(.subheadline))
                     .foregroundStyle(SL.muted)
+                    .multilineTextAlignment(.center)
             }
-            .padding(.top, 16)
+            .padding(.top, 14)
             .fadeIn(expanded, delay: 0.26)
 
             Rectangle().fill(SL.line).frame(height: 1)
                 .padding(.top, 18)
                 .fadeIn(expanded, delay: 0.3)
 
-            // One row when it fits; at larger text Log Out moves under the counts, full width.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 18) {
-                    counts
-                    Spacer(minLength: 8)
-                    logOut(fill: false)
-                }
-                VStack(alignment: .leading, spacing: 14) {
-                    counts
-                    logOut(fill: true)
+            // Local device progress stats
+            VStack(alignment: .leading, spacing: 10) {
+                Label("On this device", systemImage: "iphone")
+                    .font(.system(.caption, weight: .semibold))
+                    .foregroundStyle(SL.muted)
+                    .accessibilityAddTraits(.isHeader)
+
+                HStack(alignment: .top, spacing: 12) {
+                    stat(stats.repsLogged, "reps logged")
+                    stat(stats.drillsDone, "drills done")
+                    stat(stats.lessonsStarted, "lessons", spoken: "lessons started")
                 }
             }
-            .padding(.top, 16)
-            .fadeIn(expanded, delay: 0.32)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 14)
+            .fadeIn(expanded, delay: 0.31)
+
+            Rectangle().fill(SL.line).frame(height: 1)
+                .padding(.top, 16)
+                .fadeIn(expanded, delay: 0.32)
+
+            VStack(spacing: 10) {
+                if appState != nil {
+                    Button {
+                        showingAccountData = true
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "person.badge.shield.checkmark")
+                                .font(.system(.subheadline, weight: .semibold))
+                                .foregroundStyle(SL.iconTileText)
+                            Text("Account & Data")
+                                .font(.system(.subheadline, weight: .semibold))
+                                .foregroundStyle(SL.ink)
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.right")
+                                .font(.system(.caption, weight: .semibold))
+                                .foregroundStyle(SL.muted)
+                                .accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(SL.card, in: Capsule())
+                        .overlay(Capsule().stroke(SL.cardBorder))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("profileAccountAndData")
+                    .accessibilityHint("Manage AI lesson consent or delete your account and data")
+                }
+
+                signOutButton
+            }
+            .padding(.top, 14)
+            .fadeIn(expanded, delay: 0.34)
         }
         .foregroundStyle(SL.ink)
         .padding(.horizontal, 22)
@@ -144,59 +189,74 @@ struct ProfileCardOverlay: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
-    private var counts: some View {
-        HStack(alignment: .top, spacing: 16) {
-            stat(stats.drillsDone, "drills done")
-            stat(stats.lessonsStarted, "lessons", spoken: "lessons started")
+    private var closeButton: some View {
+        Button(action: close) {
+            Image(systemName: "xmark")
+                .font(.system(.footnote, weight: .bold))
+                .foregroundStyle(SL.muted)
+                .scaledFrame(width: 32, relativeTo: .footnote)
+                .background(SL.card, in: Circle())
+                .overlay(Circle().stroke(SL.cardBorder))
+                .minimumTapArea()
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Close profile")
+        .accessibilityIdentifier("profileCloseButton")
     }
 
-    private func logOut(fill: Bool) -> some View {
+    private var signOutButton: some View {
         Button(role: .destructive, action: onLogOut) {
-            Label("Log Out", systemImage: "rectangle.portrait.and.arrow.right")
-                .font(.system(.body, weight: .semibold))
+            Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+                .font(.system(.subheadline, weight: .semibold))
                 .lineLimit(1)
-                .fixedSize()
                 .foregroundStyle(SL.errorText)
                 .padding(.horizontal, 18)
-                .frame(maxWidth: fill ? .infinity : nil, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .background(SL.errorFill, in: Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("profileSignOut")
     }
 
     private var signIn: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 6) {
-                if user?.signInMethod == .google {
-                    Image("GoogleG").resizable().scaledToFit().frame(width: 16, height: 16)
-                } else {
-                    Image(systemName: "envelope.fill").font(.system(.footnote)).foregroundStyle(SL.muted)
-                }
+        HStack(alignment: .center, spacing: 8) {
+            if user?.signInMethod == .google {
+                Image("GoogleG")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 18, height: 18)
+            } else {
+                Image(systemName: "envelope.fill")
+                    .font(.system(.subheadline))
+                    .foregroundStyle(SL.muted)
+            }
+            VStack(alignment: .leading, spacing: 1) {
                 Text(user?.signInMethod == .google ? "Google" : "Email")
                     .font(.system(.subheadline, weight: .semibold))
+                Text("account")
+                    .font(.system(.caption))
+                    .foregroundStyle(SL.muted)
             }
-            Text("account")
-                .font(.system(.footnote))
-                .foregroundStyle(SL.muted)
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .padding(.top, 8)
+        .minimumScaleFactor(0.75)
+        .padding(.top, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(user?.signInMethod == .google ? "Signed in with Google" : "Signed in with email")
     }
 
     private func stat(_ value: Int, _ label: String, spoken: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 2) {
             Text("\(value)")
-                .font(.system(.title3, weight: .medium).monospacedDigit())
+                .font(.system(.title2, weight: .semibold).monospacedDigit())
+                .tracking(-0.4)
             Text(label)
                 .font(.system(.caption))
                 .foregroundStyle(SL.muted)
         }
         .lineLimit(1)
-        .fixedSize()
+        .minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(value) \(spoken ?? label)")
     }
@@ -207,6 +267,210 @@ struct ProfileCardOverlay: View {
             expanded = false
         } completion: {
             onClose()
+        }
+    }
+}
+
+// MARK: - Account & Data management sheet
+
+/// Manage AI lesson consent (`PUT /api/me/consents/lesson-ai`) and permanently delete
+/// cloud account data (`DELETE /api/me/data`), fulfilling `LessonConsentSheet`'s promise
+/// and App Store account-deletion guidelines.
+struct AccountDataSheet: View {
+    let appState: AppStateViewModel
+    let onAccountDeleted: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var isLoadingConsent = false
+    @State private var isSavingConsent = false
+    @State private var consentEnabled = false
+    @State private var consentLoaded = false
+    @State private var consentError: String?
+
+    @State private var confirmDeleteStep1 = false
+    @State private var confirmDeleteStep2 = false
+    @State private var isDeleting = false
+    @State private var deleteError: String?
+
+    private var hasServer: Bool { ApplicationEnvironment.apiBaseURL != nil }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                aiConsentSection
+                deleteAccountSection
+            }
+            .scrollContentBackground(.hidden)
+            .background(SL.page)
+            .slScreen()
+            .navigationTitle("Account & Data")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .disabled(isDeleting)
+                }
+            }
+            .interactiveDismissDisabled(isDeleting)
+            .task { await loadConsent() }
+            .alert("Delete account & data?", isPresented: $confirmDeleteStep1) {
+                Button("Continue", role: .destructive) { confirmDeleteStep2 = true }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This queues permanent deletion of your FootyLevels account data: private videos, 3D reconstructions, AI-generated lessons, and training circle posts and feedback.")
+            }
+            .alert("Permanently delete everything?", isPresented: $confirmDeleteStep2) {
+                Button("Delete permanently", role: .destructive) { Task { await performDelete() } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This action can't be undone. You will be signed out immediately while your stored files are permanently removed.")
+            }
+        }
+        .tint(SL.tint)
+    }
+
+    private var aiConsentSection: some View {
+        Section {
+            if !hasServer {
+                Text("Connect an account server to manage AI lesson consent.")
+                    .font(.callout)
+                    .foregroundStyle(SL.muted)
+                    .listRowBackground(SL.card)
+            } else if isLoadingConsent && !consentLoaded {
+                HStack(spacing: 12) {
+                    SLActivityIndicator(size: 18)
+                    Text("Checking AI lesson consent…")
+                        .font(.callout)
+                        .foregroundStyle(SL.muted)
+                }
+                .listRowBackground(SL.card)
+            } else {
+                Toggle(isOn: Binding(
+                    get: { consentEnabled },
+                    set: { next in Task { await updateConsent(next) } }
+                )) {
+                    HStack(spacing: 8) {
+                        Text("Allow AI lesson creation")
+                            .foregroundStyle(SL.ink)
+                        if isSavingConsent {
+                            SLActivityIndicator(size: 14)
+                        }
+                    }
+                }
+                .disabled(isSavingConsent || isDeleting || !consentLoaded)
+                .listRowBackground(SL.card)
+                .accessibilityIdentifier("aiLessonConsentToggle")
+            }
+
+            if let consentError {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .accessibilityHidden(true)
+                    Text(consentError)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.footnote)
+                .foregroundStyle(SL.errorText)
+                .listRowBackground(SL.errorFill)
+            }
+        } header: {
+            Text("AI Lessons")
+        } footer: {
+            Text("When enabled, clips you submit for lesson creation are sent to Google's Gemini model to write a private lesson. Turn this off at any time to stop future AI lesson requests.")
+                .foregroundStyle(SL.muted)
+        }
+    }
+
+    private var deleteAccountSection: some View {
+        Section {
+            if isDeleting {
+                HStack(spacing: 12) {
+                    SLActivityIndicator(size: 18, color: SL.errorText)
+                    Text("Deleting account & data…")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(SL.errorText)
+                }
+                .listRowBackground(SL.errorFill)
+            } else {
+                Button(role: .destructive) {
+                    deleteError = nil
+                    confirmDeleteStep1 = true
+                } label: {
+                    Label("Delete account & data", systemImage: "trash")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SL.errorText)
+                }
+                .disabled(!hasServer || isSavingConsent)
+                .listRowBackground(SL.card)
+                .accessibilityIdentifier("deleteAccountAndDataButton")
+            }
+
+            if let deleteError {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .accessibilityHidden(true)
+                    Text(deleteError)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.footnote)
+                .foregroundStyle(SL.errorText)
+                .listRowBackground(SL.errorFill)
+            }
+        } header: {
+            Text("Delete Account & Data")
+        } footer: {
+            Text("Permanently removes your private videos, 3D reconstructions, AI-generated lessons, training circle posts and feedback, and account data from FootyLevels servers. You will be signed out immediately.")
+                .foregroundStyle(SL.muted)
+        }
+    }
+
+    private func loadConsent() async {
+        guard hasServer else { return }
+        if let cached = appState.lessonAIConsent {
+            consentEnabled = cached
+            consentLoaded = true
+        }
+        isLoadingConsent = true
+        consentError = nil
+        defer { isLoadingConsent = false }
+        do {
+            let accepted = try await appState.loadLessonAIConsent()
+            consentEnabled = accepted
+            consentLoaded = true
+        } catch is CancellationError {
+        } catch {
+            consentError = error.localizedDescription
+        }
+    }
+
+    private func updateConsent(_ accepted: Bool) async {
+        let previous = consentEnabled
+        consentEnabled = accepted
+        isSavingConsent = true
+        consentError = nil
+        defer { isSavingConsent = false }
+        do {
+            try await appState.setLessonAIConsent(accepted)
+            consentEnabled = appState.lessonAIConsent ?? accepted
+        } catch is CancellationError {
+            consentEnabled = previous
+        } catch {
+            consentEnabled = previous
+            consentError = error.localizedDescription
+        }
+    }
+
+    private func performDelete() async {
+        isDeleting = true
+        deleteError = nil
+        defer { isDeleting = false }
+        do {
+            try await appState.deleteAccountAndData()
+            dismiss()
+            onAccountDeleted()
+        } catch is CancellationError {
+        } catch {
+            deleteError = error.localizedDescription
         }
     }
 }

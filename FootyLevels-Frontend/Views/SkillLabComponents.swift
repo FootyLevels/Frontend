@@ -1,5 +1,6 @@
 import RealityKit
 import SwiftUI
+import UIKit
 
 /// A small indeterminate animation. Reduced Motion uses a static waiting symbol.
 struct SLActivityIndicator: View {
@@ -61,13 +62,17 @@ struct SLLoadingState: View {
 struct ModelStageView: View {
     let root: Entity?
     let camera: OrbitCamera
+    /// When true, single-finger vertical drags yield to an enclosing `ScrollView`
+    /// while horizontal drags, two-finger drags and pinches still orbit/zoom.
+    /// When `nil` (default), yields automatically whenever embedded in a `ScrollView`.
+    var allowsVerticalScroll: Bool? = nil
     /// Called after a drag or pinch moved the camera, e.g. to move a linked one.
     var onCameraChange: (() -> Void)? = nil
 
-    @State private var dragStart: (yaw: Float, pitch: Float)?
-    @State private var zoomStart: Float?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let activeScheme = colorScheme
         RealityView { content in
             content.camera = .virtual
             let anchor = Entity()
@@ -77,38 +82,166 @@ struct ModelStageView: View {
             content.add(StageBuilder.makeKeyLight())
             camera.attach(to: content)
         } update: { content in
+            StageBuilder.currentColorScheme = activeScheme
             guard let anchor = content.entities.first(where: { $0.name == "stage-anchor" }) else { return }
             if let root {
                 if root.parent !== anchor {
                     anchor.children.removeAll()
                     anchor.addChild(root)
                 }
+                StageBuilder.refreshAppearance(of: root, for: activeScheme)
             } else if !anchor.children.isEmpty {
                 anchor.children.removeAll()
             }
         }
         .background(SL.stage)
-        .gesture(
-            DragGesture(minimumDistance: 2)
-                .onChanged { value in
+        .overlay {
+            StageGestureOverlay(camera: camera,
+                                allowsVerticalScroll: allowsVerticalScroll,
+                                onCameraChange: onCameraChange)
+        }
+        .onChange(of: colorScheme, initial: true) { _, scheme in
+            StageBuilder.currentColorScheme = scheme
+            if let root {
+                StageBuilder.refreshAppearance(of: root, for: scheme)
+            }
+        }
+        .task(id: colorScheme) {
+            StageBuilder.currentColorScheme = colorScheme
+            if let root {
+                StageBuilder.refreshAppearance(of: root, for: colorScheme)
+                try? await Task.sleep(for: .milliseconds(60))
+                if !Task.isCancelled {
+                    StageBuilder.refreshAppearance(of: root, for: colorScheme)
+                }
+            }
+        }
+        .accessibilityLabel("3D view. Drag to orbit, pinch to zoom.")
+    }
+}
+
+/// UIKit gesture overlay for `ModelStageView` so embedded 3D stages inside a
+/// `ScrollView` yield vertical swipes to page scrolling while keeping horizontal
+/// orbit, two-finger orbit and pinch-to-zoom smooth.
+private struct StageGestureOverlay: UIViewRepresentable {
+    let camera: OrbitCamera
+    let allowsVerticalScroll: Bool?
+    let onCameraChange: (() -> Void)?
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(camera: camera, allowsVerticalScroll: allowsVerticalScroll, onCameraChange: onCameraChange)
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.isMultipleTouchEnabled = true
+
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePan(_:)))
+        pan.minimumNumberOfTouches = 1
+        pan.maximumNumberOfTouches = 2
+        pan.cancelsTouchesInView = false
+        pan.delegate = context.coordinator
+
+        let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePinch(_:)))
+        pinch.cancelsTouchesInView = false
+        pinch.delegate = context.coordinator
+
+        context.coordinator.pan = pan
+        context.coordinator.pinch = pinch
+        view.addGestureRecognizer(pan)
+        view.addGestureRecognizer(pinch)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.camera = camera
+        context.coordinator.allowsVerticalScroll = allowsVerticalScroll
+        context.coordinator.onCameraChange = onCameraChange
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var camera: OrbitCamera
+        var allowsVerticalScroll: Bool?
+        var onCameraChange: (() -> Void)?
+        weak var pan: UIPanGestureRecognizer?
+        weak var pinch: UIPinchGestureRecognizer?
+
+        private var dragStart: (yaw: Float, pitch: Float)?
+        private var zoomStart: Float?
+
+        init(camera: OrbitCamera, allowsVerticalScroll: Bool?, onCameraChange: (() -> Void)?) {
+            self.camera = camera
+            self.allowsVerticalScroll = allowsVerticalScroll
+            self.onCameraChange = onCameraChange
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard gestureRecognizer === pan, let pan else { return true }
+            if pan.numberOfTouches == 1, shouldYieldVerticalScroll(for: gestureRecognizer.view) {
+                let velocity = pan.velocity(in: gestureRecognizer.view)
+                if abs(velocity.y) > abs(velocity.x) * 1.1 {
+                    return false
+                }
+            }
+            return true
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            (gestureRecognizer === pan && otherGestureRecognizer === pinch)
+                || (gestureRecognizer === pinch && otherGestureRecognizer === pan)
+        }
+
+        private func shouldYieldVerticalScroll(for view: UIView?) -> Bool {
+            if let allowsVerticalScroll { return allowsVerticalScroll }
+            var ancestor = view?.superview
+            while let current = ancestor {
+                if let scroll = current as? UIScrollView, scroll.isScrollEnabled {
+                    return true
+                }
+                ancestor = current.superview
+            }
+            return false
+        }
+
+        @objc func handlePan(_ recognizer: UIPanGestureRecognizer) {
+            MainActor.assumeIsolated {
+                switch recognizer.state {
+                case .began:
+                    dragStart = camera.orientation
+                case .changed:
                     let start = dragStart ?? camera.orientation
                     dragStart = start
-                    camera.orbit(from: start, translation: value.translation)
+                    let translation = recognizer.translation(in: recognizer.view)
+                    camera.orbit(from: start, translation: CGSize(width: translation.x, height: translation.y))
                     onCameraChange?()
+                case .ended, .cancelled, .failed:
+                    dragStart = nil
+                default:
+                    break
                 }
-                .onEnded { _ in dragStart = nil }
-        )
-        .simultaneousGesture(
-            MagnifyGesture()
-                .onChanged { value in
+            }
+        }
+
+        @objc func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
+            MainActor.assumeIsolated {
+                switch recognizer.state {
+                case .began:
+                    zoomStart = camera.currentDistance
+                case .changed:
                     let start = zoomStart ?? camera.currentDistance
                     zoomStart = start
-                    camera.zoom(from: start, magnification: value.magnification)
+                    camera.zoom(from: start, magnification: recognizer.scale)
                     onCameraChange?()
+                case .ended, .cancelled, .failed:
+                    zoomStart = nil
+                default:
+                    break
                 }
-                .onEnded { _ in zoomStart = nil }
-        )
-        .accessibilityLabel("3D view. Drag to orbit, pinch to zoom.")
+            }
+        }
     }
 }
 
@@ -139,11 +272,11 @@ struct StatusBadge: View {
 
     private var color: Color {
         switch status {
-        case "ready", "complete": return AppTheme.primaryColor
-        case "partial", "interrupted": return .orange
-        case "running", "queued": return .blue
-        case "failed": return AppTheme.errorColor
-        default: return .secondary
+        case "ready", "complete": return SL.good
+        case "partial", "interrupted": return SL.fair
+        case "running", "queued": return SL.link
+        case "failed": return SL.errorText
+        default: return SL.muted
         }
     }
 }
@@ -158,7 +291,7 @@ struct StageStatusOverlay: View {
             if isError {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.largeTitle)
-                    .foregroundStyle(AppTheme.errorColor)
+                    .foregroundStyle(SL.errorText)
             } else {
                 SLActivityIndicator(size: 28)
             }

@@ -28,7 +28,7 @@ final class SkillLessonModel {
     var stage: LessonStage = .watch
     var overlays = LessonOverlays() { didSet { lastGhostTime = -1; redraw() } }
     /// Flips the video and the 3D, to learn the move on the other foot.
-    var mirror = false { didSet { stageRoot?.scale.x = mirror ? -1 : 1; redraw() } }
+    var mirror = false { didSet { stageRoot?.scale.x = mirror ? -1 : 1; hasTrackedTarget = false; redraw() } }
     /// How the body, its ghost and the ball are drawn; shared by every 3D screen.
     var bodyStyle = BodyStyle.saved { didSet { BodyStyle.saved = bodyStyle; applyBodyStyle() } }
     var angle: CameraAngle = .source
@@ -65,6 +65,7 @@ final class SkillLessonModel {
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var streaming: Task<Void, Never>?
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var hasTrackedTarget = false
 
     init(lesson: SkillLesson, videoURL: URL) {
         self.lesson = lesson
@@ -360,6 +361,7 @@ final class SkillLessonModel {
         ball.isEnabled = ballPosition != nil
         if let p = ballPosition { ball.position = [p[0], p[1], p[2]] }
 
+        let previousFrame = lastFrame
         if i != lastFrame {
             lastFrame = i
             updateReadings(frame: i, phase: current)
@@ -369,8 +371,12 @@ final class SkillLessonModel {
         }
         if overlays.follow {
             let c = lesson.frames.com[i]
-            let goal = SIMD3<Float>(mirror ? -c[0] : c[0], 0.8, c[2])
-            camera.target += (goal - camera.target) * 0.15
+            let goal = SIMD3<Float>(mirror ? -c[0] : c[0], 0.9, c[2])
+            let jumped = previousFrame < 0 || abs(i - previousFrame) > 4
+                || lesson.shot(ofFrame: i) != lesson.shot(ofFrame: previousFrame)
+            let snap = !isPlaying || !hasTrackedTarget || jumped
+            camera.track(goal, smoothing: snap ? 1 : 0.5)
+            hasTrackedTarget = true
         }
     }
 

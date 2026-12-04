@@ -44,9 +44,24 @@ private final class RejectAPIRedirects: NSObject, URLSessionTaskDelegate, @unche
 }
 
 struct CloudProfile: Decodable {
+    struct Consents: Decodable, Equatable {
+        struct LessonAI: Decodable, Equatable {
+            let accepted: Bool
+            let version: String?
+            let acceptedAt: String?
+        }
+
+        let lessonAi: LessonAI?
+    }
+
     let id: String
     let displayName: String
     let accountState: String
+    let consents: Consents?
+}
+
+private struct LessonAIConsentResponse: Decodable {
+    let lessonAi: CloudProfile.Consents.LessonAI
 }
 
 @MainActor
@@ -87,6 +102,16 @@ final class AuthenticatedAPIClient {
 
     func profile() async throws -> CloudProfile {
         try JSONDecoder().decode(CloudProfile.self, from: await request("GET", path: "/api/me"))
+    }
+
+    func setLessonAIConsent(_ accepted: Bool) async throws -> Bool {
+        let body = try JSONSerialization.data(withJSONObject: ["accepted": accepted])
+        let data = try await request("PUT", path: "/api/me/consents/lesson-ai", body: body)
+        return try JSONDecoder().decode(LessonAIConsentResponse.self, from: data).lessonAi.accepted
+    }
+
+    func deleteAccountData() async throws {
+        _ = try await request("DELETE", path: "/api/me/data")
     }
 
     /// Relative API paths only. A server-provided asset URL cannot receive tokens.

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CommunityView: View {
     let hasAccount: Bool
+    var appState: AppStateViewModel? = nil
     @State private var model = CommunityViewModel()
     @State private var form: CircleEntryForm.Kind?
     @Environment(\.scenePhase) private var scenePhase
@@ -13,13 +14,21 @@ struct CommunityView: View {
                     introduction
                     if hasAccount { signedInContent }
                     else { signInMessage }
-                }.padding(20)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 20)
+                .padding(.bottom, 96)
             }
             .background(SL.page).slScreen()
             .navigationTitle("Community")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) { BrandMark(size: 20) }
+                if hasAccount, let appState {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ProfileButton.toolbar(user: appState.currentUser)
+                    }
+                }
             }
             .refreshable { if hasAccount { await model.refresh() } }
             .task(id: scenePhase) { if hasAccount && scenePhase == .active { await model.watch() } }
@@ -159,10 +168,14 @@ private struct CircleEntryForm: View {
                         }
                     } label: {
                         HStack(spacing: 8) {
-                            if model.isWorking { SLActivityIndicator(size: 16) }
+                            if model.isWorking { SLActivityIndicator(size: 16, color: SL.onGreen) }
                             Text(model.isWorking ? (kind == .create ? "Creating circle…" : "Joining circle…") : (kind == .create ? "Create private circle" : "Join circle"))
                         }
-                    }.buttonStyle(.slPrimary).disabled(!valid || model.isWorking)
+                    }
+                    .buttonStyle(.slPrimaryWide)
+                    .disabled(!valid || model.isWorking)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                 }
             }
             .scrollContentBackground(.hidden).background(SL.page).slScreen()

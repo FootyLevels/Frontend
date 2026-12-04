@@ -19,8 +19,13 @@ struct AILessonNotice: View {
                 Button(role: .destructive) { confirmingDelete = true } label: { Label("Delete lesson", systemImage: "trash") }
             }
         } label: {
-            Label("AI-generated", systemImage: "sparkles").labelStyle(.titleAndIcon).font(.caption.weight(.semibold))
+            Label("AI", systemImage: "sparkles")
+                .labelStyle(.titleAndIcon)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
         }
+        .tint(.primary)
+        .accessibilityLabel("AI-generated lesson")
         .accessibilityHint("Report a problem with this AI-generated lesson, or delete it")
         .confirmationDialog("What's wrong?", isPresented: $reporting, titleVisibility: .visible) {
             ForEach(CloudLessonClient.reportReasons, id: \.code) { reason in

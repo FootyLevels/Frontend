@@ -34,6 +34,7 @@ struct EmailLoginView: View {
                         .focused($focus, equals: .email)
                         .submitLabel(.next)
                         .onSubmit { focus = .password }
+                        .disabled(emailVM.isLoading || emailVM.isResettingPassword)
                         .slField()
                 }
 
@@ -45,10 +46,47 @@ struct EmailLoginView: View {
                         .focused($focus, equals: .password)
                         .submitLabel(.go)
                         .onSubmit(logIn)
+                        .disabled(emailVM.isLoading || emailVM.isResettingPassword)
                         .slField()
+
+                    HStack {
+                        Spacer()
+                        Button {
+                            focus = nil
+                            Task { await emailVM.sendPasswordReset() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if emailVM.isResettingPassword {
+                                    SLActivityIndicator(size: 14)
+                                }
+                                Text(emailVM.isResettingPassword ? "Sending reset email…" : "Forgot password?")
+                                    .font(.system(.footnote, weight: .semibold))
+                                    .foregroundStyle(SL.link)
+                            }
+                            .minimumTapArea()
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(emailVM.isLoading || emailVM.isResettingPassword)
+                        .accessibilityIdentifier("forgotPasswordButton")
+                    }
                 }
 
-                // MARK: --- Error Message Display ---
+                // MARK: --- Status & Error Message Display ---
+                if let resetMessage = emailVM.resetMessage {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .accessibilityHidden(true)
+                        Text(resetMessage)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.callout)
+                    .foregroundStyle(SL.good)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(SL.tick, in: RoundedRectangle(cornerRadius: 12))
+                    .transition(.opacity)
+                }
+
                 if let errorMessage = emailVM.errorMessage {
                     Text(errorMessage)
                         .foregroundStyle(SL.errorText)
@@ -57,11 +95,18 @@ struct EmailLoginView: View {
                         .transition(.opacity) // Fade in effect
                 }
 
-                // --- Login Button ---
-                Button("Log In", action: logIn)
-                    .buttonStyle(.slPrimaryWide)
-                    .disabled(emailVM.isLoading)
-                    .padding(.top, 20)
+                // --- Sign In Button ---
+                Button(action: logIn) {
+                    HStack(spacing: 8) {
+                        if emailVM.isLoading {
+                            SLActivityIndicator(size: 16, color: SL.muted)
+                        }
+                        Text(emailVM.isLoading ? "Signing in…" : "Sign in")
+                    }
+                }
+                .buttonStyle(.slPrimaryWide)
+                .disabled(emailVM.isLoading || emailVM.isResettingPassword)
+                .padding(.top, 12)
             }
             .padding(.horizontal, 30)
             .padding(.vertical, 24)
@@ -69,7 +114,7 @@ struct EmailLoginView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(SL.page.ignoresSafeArea())
         .slScreen()
-        .navigationTitle("Log In")
+        .navigationTitle("Sign in")
         .navigationBarTitleDisplayMode(.inline)
     }
 

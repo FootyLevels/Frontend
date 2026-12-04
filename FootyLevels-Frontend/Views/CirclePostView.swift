@@ -11,6 +11,7 @@ struct CirclePostView: View {
     @State private var removingComment: CircleComment?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
 
     init(post: CirclePost, circle: TrainingCircle, client: CommunityClient,
          onShared: @escaping (CirclePost) -> Void, onRemoved: @escaping () -> Void) {
@@ -33,10 +34,22 @@ struct CirclePostView: View {
                 }
             }.padding(20)
         }
+        .clipped()
         .background(SL.page).slScreen()
+        .toolbarBackground(SL.page, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle(model.hasAccess ? model.post.skill : "Shared attempt").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if model.hasAccess && canRemove { ToolbarItem(placement: .topBarTrailing) { Button("Remove", role: .destructive) { confirmRemove = true }.disabled(model.isWorking) } }
+            if model.hasAccess && canRemove {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Remove", role: .destructive) { confirmRemove = true }
+                        .tint(SL.errorText)
+                        .foregroundStyle(SL.errorText)
+                        .disabled(model.isWorking)
+                }
+            }
         }
         .refreshable { await model.refresh() }
         .task(id: scenePhase) { if scenePhase == .active { await model.watch() } }
@@ -68,10 +81,16 @@ struct CirclePostView: View {
     }
 
     private var video: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if let playback = model.playback {
-                VideoPlayer(player: playback.player).frame(height: 230).clipShape(RoundedRectangle(cornerRadius: 10))
-                    .id(ObjectIdentifier(playback)).accessibilityIdentifier("circle-shared-video")
+                AdaptiveVideoContainer(
+                    player: playback.player,
+                    width: model.post.video.width,
+                    height: model.post.video.height,
+                    maxHeight: 460
+                )
+                .id(ObjectIdentifier(playback))
+                .accessibilityIdentifier("circle-shared-video")
                 Picker("Playback speed", selection: Binding(get: { playback.speed }, set: { playback.speed = $0 })) {
                     ForEach(PlaybackController.speeds, id: \.self) { Text("\($0.formatted())×").tag($0) }
                 }.pickerStyle(.segmented)
@@ -88,7 +107,7 @@ struct CirclePostView: View {
     }
     private var motionPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("SHARED 3D MOTION", systemImage: "cube").font(.caption.weight(.semibold)).foregroundStyle(SL.green)
+            Eyebrow(text: "SHARED 3D MOTION", color: SL.muted)
             if let motion = model.motion {
                 ZStack {
                     ModelStageView(root: motion.stageRoot, camera: motion.camera).id(ObjectIdentifier(motion))
@@ -102,7 +121,11 @@ struct CirclePostView: View {
                         Text("Play the selected motion segment to see its 3D pose.").font(.callout).foregroundStyle(SL.ink)
                             .padding(16).background(SL.panel, in: RoundedRectangle(cornerRadius: 10)).padding(16)
                     }
-                }.frame(height: 320).clipped().background(SL.stage)
+                }
+                .frame(height: 320)
+                .background(SL.stage)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(SL.panelBorder))
                 if motion.missingPose && !motion.isOutsideSegment {
                     Label("Player not reconstructed in this frame", systemImage: "exclamationmark.circle")
                         .font(.callout).foregroundStyle(SL.noticeText)
@@ -114,14 +137,21 @@ struct CirclePostView: View {
                     }.accessibilityElement(children: .combine)
                 }
                 if let warning = motion.assetWarning { CommunityNotice(message: warning) }
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) { ForEach(CameraAngle.allCases) { angle in Button(angle.rawValue) { motion.show(angle) }.buttonStyle(.slSecondary) } }.font(.callout)
+                SLCameraPresetBar(
+                    selected: motion.angle,
+                    onSelect: { motion.show($0) },
+                    onReset: { motion.show(.source) }
+                )
+                FlowRow(spacing: 8) {
+                    SLToggleChip(
+                        title: "Follow",
+                        systemImage: "location",
+                        isOn: Binding(get: { motion.follow }, set: { motion.follow = $0 })
+                    )
+                    SLBodyStyleMenu(selection: Binding(get: { motion.bodyStyle }, set: { motion.bodyStyle = $0 }))
                 }
-                HStack {
-                    Toggle("Follow", isOn: Binding(get: { motion.follow }, set: { motion.follow = $0 }))
-                    Picker("Style", selection: Binding(get: { motion.bodyStyle }, set: { motion.bodyStyle = $0 })) { ForEach(BodyStyle.allCases) { Text($0.label).tag($0) } }.pickerStyle(.menu)
-                }.font(.callout)
-                Button("Close 3D motion") { model.closeMotion() }.font(.callout)
+                Button("Close 3D motion") { model.closeMotion() }
+                    .buttonStyle(.slSecondary)
             } else {
                 Button { model.openMotion() } label: { Label("Open shared 3D motion", systemImage: "cube.transparent") }
                     .buttonStyle(.slSecondary).disabled(model.isLoadingMotion || model.playback == nil)
@@ -151,30 +181,58 @@ struct CirclePostView: View {
     }
     private var commentComposer: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Help with the next attempt").font(.headline)
+            HStack {
+                Text("Help with the next attempt").font(.headline)
+                Spacer()
+                Text("\(model.commentText.count)/500")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(model.commentText.count > 500 ? SL.errorText : SL.muted)
+            }
             TextField("Add specific, encouraging feedback", text: $model.commentText, axis: .vertical)
-                .lineLimit(3...6).padding(12).background(SL.card, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(SL.cardBorder))
+                .lineLimit(3...6).padding(12).background(SL.raised, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(SL.cardBorder))
                 .disabled(model.isWorking)
                 .accessibilityIdentifier("circle-comment-text")
-            HStack {
-                if let time = model.attachedTime {
-                    Button { model.attachedTime = nil } label: { Label("\(CommunityValidation.timeLabel(time)) · Remove time", systemImage: "xmark.circle") }.font(.caption.monospacedDigit()).disabled(model.isWorking)
-                } else {
-                    Button { model.attachCurrentTime() } label: { Label("Attach current video time", systemImage: "clock.badge.plus") }.font(.callout).disabled(model.playback == nil || model.isWorking)
+
+            Toggle(isOn: Binding(
+                get: { model.attachedTime != nil },
+                set: { enabled in
+                    if enabled { model.attachCurrentTime() }
+                    else { model.attachedTime = nil }
                 }
-                Spacer()
-                Text("\(model.commentText.count)/500").font(.caption).foregroundStyle(model.commentText.count > 500 ? SL.errorText : SL.muted)
+            )) {
+                HStack(spacing: 8) {
+                    Image(systemName: model.attachedTime != nil ? "clock.fill" : "clock")
+                        .foregroundStyle(model.attachedTime != nil ? SL.green : SL.muted)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Attach current video time")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(SL.ink)
+                        if let time = model.attachedTime {
+                            Text("Timestamp: \(CommunityValidation.timeLabel(time))")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(SL.presetActiveText)
+                        }
+                    }
+                }
             }
+            .tint(SL.tint)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(SL.raised, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(model.attachedTime != nil ? SL.presetActiveBorder : SL.cardBorder))
+            .disabled(model.playback == nil || model.isWorking)
+
             Button {
                 Task { _ = await model.sendComment() }
             } label: {
                 HStack(spacing: 8) {
-                    if model.isWorking { SLActivityIndicator(size: 16) }
+                    if model.isWorking { SLActivityIndicator(size: 16, color: SL.onGreen) }
                     Text(model.isWorking ? "Saving…" : "Post feedback")
                 }
             }
-                .buttonStyle(.slPrimary).disabled(model.isWorking || model.commentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.commentText.count > 500)
+            .buttonStyle(.slPrimaryWide)
+            .disabled(model.isWorking || model.commentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.commentText.count > 500)
         }.padding(16).slPanel()
     }
     private var comments: some View {
@@ -200,10 +258,15 @@ struct CirclePostView: View {
                         .accessibilityLabel("Jump to \(CommunityValidation.timeLabel(time))")
                 }
                 if comment.authorId == model.client.account.uid || circle.ownerId == model.client.account.uid {
-                    Button { removingComment = comment } label: {
-                        Image(systemName: "trash").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    Button(role: .destructive) { removingComment = comment } label: {
+                        Image(systemName: "trash")
+                            .foregroundStyle(SL.errorText)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                             .accessibilityLabel("Remove comment")
-                    }.disabled(model.isWorking)
+                    }
+                    .tint(SL.errorText)
+                    .disabled(model.isWorking)
                 }
             }
             Text(comment.text).font(.callout)
@@ -224,6 +287,7 @@ private struct PreviousCircleAttemptView: View {
             else if let error { CommunityNotice(message: error).padding(20) }
             else { SLLoadingState(title: "Loading previous attempt…", detail: "Checking that this attempt is still shared with your circle.").padding(20) }
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(SL.page).slScreen()
+        .toolbar(.hidden, for: .tabBar)
         .task {
             do {
                 let item = try await client.post(circle: circle.id, id: id)

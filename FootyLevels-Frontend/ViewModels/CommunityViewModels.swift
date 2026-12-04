@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 @MainActor
 @Observable
@@ -189,6 +190,8 @@ final class CircleDetailViewModel {
 @Observable
 final class CircleShareViewModel {
     var projects: [CloudProject] = []
+    var thumbnails: [String: UIImage] = [:]
+    var createdDates: [String: Date] = [:]
     var nextCursor: String?
     var isLoading = false
     var isWorking = false
@@ -219,8 +222,37 @@ final class CircleShareViewModel {
             try client.checkSession(); guard active else { return }
             projects = more ? projects + ready.filter { p in !projects.contains(where: { $0.id == p.id }) } : ready
             nextCursor = page.nextCursor; errorMessage = nil
+            hydrateMetadata()
             if !more, let selectedID { await selectProject(projects.first { $0.id == selectedID }) }
         } catch { errorMessage = CommunityValidation.message(error) }
+    }
+
+    func loadThumbnail(for project: CloudProject) async {
+        if let cached = CloudProjectPreviewCache.shared.cachedThumbnail(for: project) {
+            thumbnails[project.id] = cached
+            return
+        }
+        if let image = await CloudProjectPreviewCache.shared.thumbnail(for: project), active {
+            thumbnails[project.id] = image
+        }
+    }
+
+    private func hydrateMetadata() {
+        guard let ownerID = projects.first?.ownerId else { return }
+        for project in projects {
+            if let cached = CloudProjectPreviewCache.shared.cachedThumbnail(for: project) {
+                thumbnails[project.id] = cached
+            }
+        }
+        let cachedDates = CloudProjectPreviewCache.shared.cachedDates(for: ownerID)
+        if !cachedDates.isEmpty {
+            createdDates.merge(cachedDates) { _, new in new }
+        }
+        Task { [weak self] in
+            let dates = await CloudProjectPreviewCache.shared.refreshCreatedDates(ownerID: ownerID)
+            guard let self, self.active, !dates.isEmpty else { return }
+            self.createdDates.merge(dates) { _, new in new }
+        }
     }
     func selectProject(_ project: CloudProject?) async {
         clearMotionSelection()
@@ -261,7 +293,7 @@ final class CircleShareViewModel {
             return post
         } catch { errorMessage = CommunityValidation.message(error); return nil }
     }
-    func stop() { active = false; projects = []; clearMotionSelection() }
+    func stop() { active = false; projects = []; thumbnails = [:]; createdDates = [:]; clearMotionSelection() }
 }
 
 @MainActor

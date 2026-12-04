@@ -80,7 +80,7 @@ struct MotionInspectorPanel: View {
             Button(action: onGenerate) {
                 HStack(spacing: 8) {
                     if motion?.isActive == true {
-                        ProgressView().tint(.white).controlSize(.small)
+                        ProgressView().tint(SL.onGreen).controlSize(.small)
                         Text("Building motion…")
                     } else {
                         Image(systemName: "waveform.path.ecg")
@@ -126,27 +126,33 @@ private struct MotionStageOverlays: View {
                 EmptyView()
             }
         }
+        // Fill the stage so corner overlays stay pinned to its corners instead of
+        // collapsing around an empty view's zero size in the center of the stage.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: 8) {
-                if let contact = model.contactLabel, model.state == .ready {
-                    Text(contact)
-                        .font(.system(.caption2))
-                        .foregroundStyle(SL.muted)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .background(SL.toolbar.opacity(0.92), in: RoundedRectangle(cornerRadius: 4))
-                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(SL.modeBorder))
+            let contact = model.contactLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if (!contact.isEmpty && model.state == .ready) || model.missingPose {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !contact.isEmpty, model.state == .ready {
+                        Text(contact)
+                            .font(.system(.caption2))
+                            .foregroundStyle(SL.muted)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 6)
+                            .background(SL.toolbar.opacity(0.92), in: RoundedRectangle(cornerRadius: 4))
+                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(SL.modeBorder))
+                    }
+                    if model.missingPose {
+                        Text("Player not reconstructed in this frame")
+                            .font(.system(.caption2))
+                            .foregroundStyle(SL.noticeText)
+                            .padding(8)
+                            .background(SL.noticeFill, in: RoundedRectangle(cornerRadius: 4))
+                    }
                 }
-                if model.missingPose {
-                    Text("Player not reconstructed in this frame")
-                        .font(.system(.caption2))
-                        .foregroundStyle(SL.noticeText)
-                        .padding(8)
-                        .background(SL.noticeFill, in: RoundedRectangle(cornerRadius: 4))
-                }
+                .padding(14)
+                .allowsHitTesting(false)
             }
-            .padding(14)
-            .allowsHitTesting(false)
         }
         .overlay(alignment: .bottomLeading) {
             StageFrameLabel(frame: model.currentFrame, seconds: Double(model.currentFrame) / model.fps)
@@ -349,34 +355,17 @@ struct PresetToolbar: View {
     let onSelect: (CameraAngle) -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(CameraAngle.allCases) { angle in
-                Button { onSelect(angle) } label: {
-                    Text(angle.rawValue)
-                        .font(.system(.caption))
-                        .foregroundStyle(selection == angle ? SL.presetActiveText : SL.presetText)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .background(selection == angle ? SL.presetActive : .clear, in: RoundedRectangle(cornerRadius: 4))
-                        .overlay(RoundedRectangle(cornerRadius: 4)
-                            .stroke(selection == angle ? SL.presetActiveBorder : .clear))
-                        .minimumTapArea()
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selection == angle ? .isSelected : [])
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                angleButtons
+                Spacer(minLength: 4)
+                resetButton
             }
-            Spacer(minLength: 0)
-            Button {
-                onSelect(.source)
-            } label: {
-                Image(systemName: "arrow.counterclockwise")
-                    .font(.system(.subheadline))
-                    .foregroundStyle(SL.ink)
-                    .scaledFrame(width: 30, relativeTo: .subheadline)
-                    .minimumTapArea()
+            FlowRow(spacing: 6) {
+                angleButtons
+                resetButton
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Reset camera")
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
@@ -385,22 +374,65 @@ struct PresetToolbar: View {
         .background(SL.toolbar)
         .overlay(alignment: .top) { Rectangle().fill(SL.cardBorder).frame(height: 1) }
     }
+
+    private var angleButtons: some View {
+        ForEach(CameraAngle.allCases) { angle in
+            Button { onSelect(angle) } label: {
+                Text(angle.rawValue)
+                    .font(.system(.caption))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(selection == angle ? SL.presetActiveText : SL.presetText)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6)
+                    .background(selection == angle ? SL.presetActive : .clear, in: RoundedRectangle(cornerRadius: 4))
+                    .overlay(RoundedRectangle(cornerRadius: 4)
+                        .stroke(selection == angle ? SL.presetActiveBorder : .clear))
+                    .minimumTapArea()
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selection == angle ? .isSelected : [])
+        }
+    }
+
+    private var resetButton: some View {
+        Button {
+            onSelect(.source)
+        } label: {
+            Image(systemName: "arrow.counterclockwise")
+                .font(.system(.subheadline))
+                .foregroundStyle(SL.ink)
+                .scaledFrame(width: 30, relativeTo: .subheadline)
+                .minimumTapArea()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Reset camera")
+    }
 }
 
-/// Hint text on the left, checkbox toggles on the right.
+/// Hint text alongside checkbox toggles when they fit, or stacked cleanly with wrapping.
 private struct OptionsRow<Toggles: View>: View {
     let hint: String
     @ViewBuilder var toggles: Toggles
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(hint)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Spacer(minLength: 4)
-            HStack(spacing: 12) { toggles }
-                .toggleStyle(CheckToggleStyle())
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                Text(hint)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 8)
+                HStack(spacing: 12) { toggles }
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                FlowRow(spacing: 12) { toggles }
+                Text(hint)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .toggleStyle(CheckToggleStyle())
         .font(.system(.caption2))
         .foregroundStyle(SL.muted)
         .padding(.horizontal, 14)

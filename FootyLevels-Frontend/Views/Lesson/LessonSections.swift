@@ -37,10 +37,9 @@ struct WatchSection: View {
                     .buttonStyle(.plain)
                 }
             }
-            HStack(spacing: 8) {
+            FlowRow(spacing: 8) {
                 Button("Full speed") { model.play(0...3.0, rate: 1) }.buttonStyle(.slSecondary)
                 Button("Half speed") { model.play(0...3.0, rate: 0.5) }.buttonStyle(.slSecondary)
-                Spacer(minLength: 0)
                 Button("Break it down") { model.enter(.breakdown) }.buttonStyle(.slPrimary)
             }
         }
@@ -143,7 +142,7 @@ struct BreakdownSection: View {
                                 .foregroundStyle(SL.muted)
                         }
                     }
-                    HStack(spacing: 8) {
+                    FlowRow(spacing: 8) {
                         Button("Play at ½×") { model.play(phase.start...phase.end, rate: 0.5) }
                             .buttonStyle(.slPrimary)
                         Button("Freeze on key moment") { model.freeze(at: phase.key) }

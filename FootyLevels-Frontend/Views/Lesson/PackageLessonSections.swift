@@ -65,8 +65,11 @@ struct PackageDrillDetail: View {
     init(model: PackageLessonModel, drill: LessonDocument.Drill) {
         self.model = model
         self.drill = drill
-        // Drill ids repeat between skills, so the key names both.
-        _store = State(initialValue: DrillProgressStore(key: "lesson.\(model.package.document.id).\(model.skill.id).drills"))
+        // Drill ids repeat between skills, so the key names both; Over Fake shares its legacy key with ProfileStats.
+        let key = model.package.document.id == "over-fake"
+            ? "lesson.overfake.drills"
+            : "lesson.\(model.package.document.id).\(model.skill.id).drills"
+        _store = State(initialValue: DrillProgressStore(key: key))
     }
 
     var body: some View {
@@ -93,7 +96,9 @@ struct PackageDrillDetail: View {
                     .foregroundStyle(SL.ink)
                 Spacer(minLength: 0)
                 Button {
-                    model.play(drill.model, rate: drill.rate)
+                    let skip = (model.package.document.id == "over-fake" && drill.id == "flow")
+                        ? OverFakeLessonContent.pause : nil
+                    model.play(drill.model, rate: drill.rate, skip: skip)
                 } label: {
                     Label("Model", systemImage: "play.fill")
                 }
