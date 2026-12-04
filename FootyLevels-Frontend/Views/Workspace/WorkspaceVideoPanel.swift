@@ -274,7 +274,7 @@ struct CheckToggleStyle: ToggleStyle {
                             Image(systemName: "checkmark")
                                 .font(.system(.caption2, weight: .heavy))
                                 .imageScale(.small)
-                                .foregroundStyle(dark ? SL.videoPanel : .white)
+                                .foregroundStyle(dark ? SL.videoPanel : SL.onGreen)
                         }
                     }
                     .scaledFrame(width: 13, relativeTo: .caption)

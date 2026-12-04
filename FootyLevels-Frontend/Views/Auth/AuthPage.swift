@@ -7,6 +7,7 @@
 
 import SwiftUI
 import FirebaseAuth
+import GoogleSignIn
 
 /// The two email screens reachable from the sign-in page.
 private enum AuthRoute: Hashable {
@@ -98,22 +99,29 @@ struct AuthPage: View {
                 Label("Sign Up with Email", systemImage: "envelope.fill")
             }
             .buttonStyle(.slPrimaryWide)
+            .disabled(authVM.isLoading)
             .modifier(FadeUp(shown: launched, delay: 0.7))
 
             // A pill in the app's style carrying Google's official four-colour mark.
             Button(action: signInWithGoogle) {
                 HStack(spacing: 10) {
-                    Image("GoogleG")
-                        .resizable()
-                        .scaledToFit()
-                        .scaledFrame(width: 20, relativeTo: .subheadline)
-                        .accessibilityHidden(true)
-                    Text("Continue with Google")
+                    if authVM.isLoading {
+                        SLActivityIndicator(size: 16)
+                        Text("Signing in…")
+                    } else {
+                        Image("GoogleG")
+                            .resizable()
+                            .scaledToFit()
+                            .scaledFrame(width: 20, relativeTo: .subheadline)
+                            .accessibilityHidden(true)
+                        Text("Continue with Google")
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 2)
             }
             .buttonStyle(.slSecondary)
+            .disabled(authVM.isLoading)
             .modifier(FadeUp(shown: launched, delay: 0.77))
 
             if let message = authVM.errorMessage {
@@ -125,13 +133,14 @@ struct AuthPage: View {
             }
 
             NavigationLink(value: AuthRoute.logIn) {
-                Text("Log In with Email")
+                Text("Sign in with Email")
                     .font(.system(.callout, weight: .semibold))
-                    .foregroundStyle(SL.link)
+                    .foregroundStyle(authVM.isLoading ? SL.muted : SL.link)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .disabled(authVM.isLoading)
             .modifier(FadeUp(shown: launched, delay: 0.84))
         }
         .padding(.horizontal, 16)
@@ -160,6 +169,7 @@ struct AuthPage: View {
     }
 
     private func signInWithGoogle() {
+        guard !authVM.isLoading else { return }
         Task {
             do {
                 if let user = try await authVM.signInWithGoogle() {
@@ -167,6 +177,8 @@ struct AuthPage: View {
                     appState.isLoggedIn = .loggedIn
                     dismiss()
                 }
+            } catch let error as GIDSignInError where error.code == .canceled {
+                authVM.errorMessage = nil
             } catch {
                 authVM.errorMessage = error.localizedDescription
             }

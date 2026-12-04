@@ -21,6 +21,8 @@ struct LessonView: View {
         .background(SL.page)
         .navigationTitle("The over fake")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .slScreen()
         .task {
             guard model == nil, loadError == nil else { return }
             do {

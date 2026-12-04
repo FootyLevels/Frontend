@@ -45,6 +45,10 @@ class AuthManager{
         return UserInfo(user: authResult.user)
     }
     
+    func sendPasswordReset(to email: String) async throws {
+        try await Auth.auth().sendPasswordReset(withEmail: email)
+    }
+
     @MainActor
     func signOut() throws{
         try Auth.auth().signOut()

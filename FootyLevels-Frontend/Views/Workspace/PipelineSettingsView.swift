@@ -39,6 +39,7 @@ struct PipelineSettingsView: View {
                 .padding(20)
             }
             .background(SL.panel)
+            .slScreen()
             .navigationTitle("Reconstruction pipeline")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -64,6 +65,7 @@ struct PipelineSettingsView: View {
                 }
             }
         }
+        .tint(SL.tint)
     }
 
     private var steps: some View {

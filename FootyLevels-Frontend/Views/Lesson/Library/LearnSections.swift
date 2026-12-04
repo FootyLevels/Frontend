@@ -118,6 +118,7 @@ struct EmptyShelfCard: View {
 /// Shown above the shelves when the selected role has no lessons to open yet.
 struct EmptyRoleBanner: View {
     let role: LessonTaxonomy.Role
+    var readyRoles: [LessonTaxonomy.Role] = []
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -128,10 +129,10 @@ struct EmptyRoleBanner: View {
                 .background(SL.iconTile, in: RoundedRectangle(cornerRadius: 14))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Lessons for this role are on the way")
+                Text("Lessons for \(role.label) are on the way")
                     .font(.system(.callout, weight: .semibold))
                     .foregroundStyle(SL.ink)
-                Text("Here's what they'll cover. The other roles have lessons ready to play now.")
+                Text(detailCopy)
                     .font(.system(.footnote))
                     .foregroundStyle(SL.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -141,6 +142,60 @@ struct EmptyRoleBanner: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(SL.card, in: RoundedRectangle(cornerRadius: 22))
         .accessibilityElement(children: .combine)
+    }
+
+    private var detailCopy: String {
+        switch readyRoles.count {
+        case 0:
+            return "Here's what this role will cover as new lessons arrive."
+        case 1:
+            return "Here's what this role will cover. \(readyRoles[0].label) has lessons ready to play now."
+        default:
+            let names = ListFormatter.localizedString(byJoining: readyRoles.map(\.label))
+            return "Here's what this role will cover. \(names) have lessons ready to play now."
+        }
+    }
+}
+
+/// Condenses empty "coming soon" shelves into one compact bottom teaser instead of
+/// breaking up populated lesson shelves.
+struct UpcomingMomentsTeaser: View {
+    let role: LessonTaxonomy.Role?
+    let moments: [LessonTaxonomy.Moment]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                ComingSoonTag()
+                Text(heading)
+                    .font(.system(.footnote, weight: .semibold))
+                    .foregroundStyle(SL.ink)
+            }
+            FlowRow(spacing: 8) {
+                ForEach(moments) { moment in
+                    Label(moment.label, systemImage: moment.symbol)
+                        .font(.system(.caption, weight: .medium))
+                        .foregroundStyle(SL.muted)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(SL.card, in: Capsule())
+                        .overlay(Capsule().strokeBorder(SL.cardBorder))
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 20)
+                .strokeBorder(SL.cardBorder, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+        }
+    }
+
+    private var heading: String {
+        if let role {
+            return "More \(role.label.lowercased()) moments"
+        }
+        return "More game moments"
     }
 }
 

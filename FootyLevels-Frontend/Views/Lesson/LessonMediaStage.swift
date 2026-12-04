@@ -25,17 +25,35 @@ struct LessonMediaStage<Model: LessonPlayer>: View {
             let corner = CGRect(x: size.width - 16 - cornerSize.width, y: top + 8, width: cornerSize.width, height: cornerSize.height)
             let whole = CGRect(origin: .zero, size: size)
             let aboveSheet = CGRect(x: 0, y: 0, width: size.width, height: Swift.max(size.height - covered, cornerSize.height))
+            let framing = StageFraming(width: size.width, stageHeight: aboveSheet.height, top: top,
+                                       isBodyMain: main == .body, isAboveAngle: model.angle == .above)
             ZStack(alignment: .topLeading) {
                 (main == .body ? SL.stage : Color.black)
                 video(in: main == .video ? whole : corner, isMain: main == .video)
                     .zIndex(main == .video ? 0 : 1)
+                if main == .video {
+                    // Subtle dark scrim keeps the status bar and top chrome readable over bright skies.
+                    LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.22), .clear],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(width: size.width, height: top + 56)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .zIndex(0.5)
+                }
                 stage(in: main == .body ? aboveSheet : corner, isMain: main == .body)
                     .zIndex(main == .body ? 0 : 1)
             }
             .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: main)
             .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: covered)
+            .onAppear { apply(framing) }
+            .onChange(of: framing) { _, next in apply(next) }
         }
         .ignoresSafeArea()
+    }
+
+    private func apply(_ framing: StageFraming) {
+        model.camera.distanceMultiplier = framing.distanceMultiplier
+        model.camera.verticalTargetOffset = framing.verticalTargetOffset
     }
 
     private func video(in frame: CGRect, isMain: Bool) -> some View {
@@ -74,6 +92,37 @@ struct LessonMediaStage<Model: LessonPlayer>: View {
 
     private func swap() {
         main = main == .video ? .body : .video
+    }
+}
+
+/// Computes camera framing adjustments so the 3D avatar stays centered in the unobstructed band
+/// between the navigation chrome (`top`) and the bottom sheet (`aboveSheet.height`).
+private struct StageFraming: Equatable {
+    let width: CGFloat
+    let stageHeight: CGFloat
+    let top: CGFloat
+    let isBodyMain: Bool
+    let isAboveAngle: Bool
+
+    var distanceMultiplier: Float {
+        guard isBodyMain, stageHeight > 0 else { return 1 }
+        let topClearance = top + 14
+        let visibleHeight = Swift.max(stageHeight - topClearance, 120)
+        let visibleRatio = Swift.max(0.32, visibleHeight / stageHeight)
+        let aspectPenalty = Swift.max(1.0, width / stageHeight)
+        let raw = Float((1.0 / visibleRatio) * aspectPenalty * 0.85)
+        return Swift.min(Swift.max(raw, 1.0), 1.9)
+    }
+
+    var verticalTargetOffset: Float {
+        guard isBodyMain, !isAboveAngle, stageHeight > 0 else { return 0 }
+        let topClearance = top + 14
+        let shiftNDC = Float(topClearance / stageHeight)
+        let effectiveDistance = 4.1 * distanceMultiplier
+        let aspectPenalty = Float(Swift.max(1.0, width / stageHeight))
+        // tan(19 deg) ≈ 0.3443 for the 38° vertical FOV.
+        let halfSpan = (effectiveDistance * 0.3443) / aspectPenalty
+        return Swift.min(shiftNDC * halfSpan, 0.75)
     }
 }
 

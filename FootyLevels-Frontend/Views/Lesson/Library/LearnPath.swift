@@ -61,7 +61,7 @@ private struct PathNode: View {
                 Text(step.item.title)
                     .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(SL.ink)
-                    .lineLimit(2, reservesSpace: true)
+                    .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .padding(.trailing, 10)
                 Text(caption)

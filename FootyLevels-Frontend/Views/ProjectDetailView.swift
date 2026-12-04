@@ -13,6 +13,7 @@ struct ProjectDetailView: View {
     @State private var showCrop = false
     @State private var showPipeline = false
     @State private var confirmRemove = false
+    @Environment(\.colorScheme) private var colorScheme
 
     init(projectId: String, projectNumber: Int = 1) {
         self.projectNumber = projectNumber
@@ -37,7 +38,12 @@ struct ProjectDetailView: View {
             }
         }
         .background(SL.page)
+        .slScreen()
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(SL.page, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 BrandMark(size: 17)
@@ -143,6 +149,7 @@ struct ProjectDetailView: View {
             .padding(.top, 12)
             .padding(.bottom, 32)
         }
+        .clipped()
         .refreshable {
             await viewModel.refresh()
             if !viewModel.isSample { await viewModel.refreshHealth() }

@@ -9,11 +9,15 @@ final class UserLessonsModel {
     private(set) var client: CloudLessonClient?
     private(set) var store: UserLessonStore?
     private(set) var errorMessage: String?
+    private(set) var isLoading = false
 
     func load() async {
+        guard !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
         do {
             guard let url = ApplicationEnvironment.apiBaseURL, FirebaseAPICredentials.shared.currentSession != nil else {
-                lessons = []; return
+                lessons = []; errorMessage = nil; return
             }
             var reusable = self.client
             if let existing = reusable, (try? existing.checkSession()) == nil { reusable = nil; self.store = nil }
@@ -40,11 +44,7 @@ struct UserLessonsSection: View {
         Group {
             if let client = model.client, let store = model.store, !model.lessons.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("From your videos").font(.system(.title2)).foregroundStyle(SL.ink)
-                        Spacer(minLength: 8)
-                        Label("AI-generated", systemImage: "sparkles").font(.footnote).foregroundStyle(SL.muted)
-                    }
+                    sectionHeader
                     VStack(spacing: 0) {
                         ForEach(Array(model.lessons.enumerated()), id: \.element.id) { index, lesson in
                             if index > 0 { Divider().overlay(SL.line).padding(.leading, 16) }
@@ -58,9 +58,54 @@ struct UserLessonsSection: View {
                     }
                     .background(SL.card, in: RoundedRectangle(cornerRadius: 22))
                 }
+            } else if let errorMessage = model.errorMessage {
+                VStack(alignment: .leading, spacing: 10) {
+                    sectionHeader
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(SL.errorText)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Couldn't load your lessons")
+                                    .font(.system(.callout, weight: .semibold))
+                                    .foregroundStyle(SL.ink)
+                                Text(errorMessage)
+                                    .font(.footnote)
+                                    .foregroundStyle(SL.muted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Button {
+                            Task { await model.load() }
+                        } label: {
+                            if model.isLoading {
+                                HStack(spacing: 8) {
+                                    SLActivityIndicator(size: 14, color: SL.ink)
+                                    Text("Retrying…")
+                                }
+                            } else {
+                                Text("Try again")
+                            }
+                        }
+                        .buttonStyle(.slSecondary)
+                        .disabled(model.isLoading)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(SL.card, in: RoundedRectangle(cornerRadius: 22))
+                }
             }
         }
         .task { await model.load() }
+    }
+
+    private var sectionHeader: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("From your videos").font(.system(.title2)).foregroundStyle(SL.ink)
+            Spacer(minLength: 8)
+            Label("AI-generated", systemImage: "sparkles").font(.footnote).foregroundStyle(SL.muted)
+        }
     }
 
     private func row(_ lesson: CloudLesson) -> some View {

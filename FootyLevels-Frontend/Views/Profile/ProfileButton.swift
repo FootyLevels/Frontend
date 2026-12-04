@@ -27,19 +27,32 @@ struct ProfileButton: View {
     @Environment(ProfilePresenter.self) private var presenter: ProfilePresenter?
     @State private var frame: CGRect = .zero
 
+    /// Standard circular avatar button for navigation-bar `.topBarTrailing` placement across tabs.
+    static func toolbar(user: UserInfo?) -> ProfileButton {
+        ProfileButton(user: user, size: 32, style: .solid)
+    }
+
     var body: some View {
         Button {
             presenter?.open(from: frame)
         } label: {
             ProfileAvatar(url: user?.photoURL, style: style)
                 .frame(width: size, height: size)
-                .overlay(Circle().stroke(Color.white.opacity(style == .glass ? 0.4 : 0)))
+                .overlay(Circle().stroke(borderColor, lineWidth: style == .plain ? 0 : 1))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
         .opacity(presenter?.isOpen == true ? 0 : 1)
         .accessibilityLabel("Your profile")
-        .accessibilityHint("Shows your name, your progress and Log Out")
+        .accessibilityHint("Shows your name, your progress, account and data settings, and Sign out")
+    }
+
+    private var borderColor: Color {
+        switch style {
+        case .glass: Color.white.opacity(0.4)
+        case .solid: SL.cardBorder
+        case .plain: .clear
+        }
     }
 }

@@ -30,8 +30,10 @@ struct ComparisonView: View {
             .padding(.bottom, 32)
         }
         .background(SL.page)
+        .slScreen()
         .navigationTitle(model.layout == .overlay ? "Overlay difference" : "Side by side")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .task { await model.load() }
         // A tab switch lands here too; the owner releases the model on close.
         .onDisappear { model.pause() }
@@ -41,16 +43,16 @@ struct ComparisonView: View {
 
     private var videos: some View {
         HStack(spacing: 8) {
-            videoTile(.first, project: model.first, player: model.playback.player)
-            videoTile(.second, project: model.second, player: model.secondVideo)
+            videoTile(.first, title: model.firstTitle, player: model.playback.player)
+            videoTile(.second, title: model.secondTitle, player: model.secondVideo)
         }
     }
 
-    private func videoTile(_ slot: OverlaySlot, project: SkillLabProject, player: AVPlayer) -> some View {
+    private func videoTile(_ slot: OverlaySlot, title: String, player: AVPlayer) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 OverlaySlotBadge(slot: slot, size: 18)
-                Text(project.title)
+                Text(title)
                     .font(.system(.caption2, weight: .semibold))
                     .foregroundStyle(SL.videoText)
                     .lineLimit(1)
@@ -68,7 +70,7 @@ struct ComparisonView: View {
         }
         .slPanel(fill: SL.videoPanel, border: slot.color.opacity(0.7))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Video \(slot.rawValue), \(slot.role): \(project.title)")
+        .accessibilityLabel("Video \(slot.rawValue), \(slot.role): \(title)")
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Plays or pauses both videos")
     }
@@ -165,20 +167,28 @@ private struct SideStage: View {
                 StageMessage(message: "", isLoading: true)
             }
         }
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: .bottomLeading) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 5) {
-                    OverlaySlotBadge(slot: slot, size: 16)
-                    Text(slot.role)
-                }
                 if missing, model.state == .ready {
-                    Text("No pose in this frame").foregroundStyle(SL.noticeText)
+                    Text("No pose in this frame")
+                        .font(.system(.caption2))
+                        .foregroundStyle(SL.noticeText)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(SL.noticeFill.opacity(0.95), in: RoundedRectangle(cornerRadius: 5))
                 }
+                HStack(spacing: 5) {
+                    OverlaySlotBadge(slot: slot, size: 18)
+                    Text(slot.role)
+                        .font(.system(.caption2, weight: .semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(SL.ink)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(SL.toolbar.opacity(0.94), in: Capsule())
+                .overlay(Capsule().stroke(SL.modeBorder))
             }
-            .font(.system(.caption2))
-            .foregroundStyle(SL.ink)
-            .padding(7)
-            .background(SL.toolbar.opacity(0.92), in: RoundedRectangle(cornerRadius: 5))
             .padding(8)
             .allowsHitTesting(false)
         }
@@ -236,23 +246,68 @@ private struct OverlayTransport: View {
                 }
             }
 
-            Slider(value: Binding(get: { playback.currentTime }, set: { playback.seek(to: $0) }),
-                   in: 0...Swift.max(playback.duration, 0.01)) { editing in
-                if editing {
-                    wasPlaying = playback.isPlaying
-                    playback.pause()
-                } else if wasPlaying {
-                    playback.togglePlayback()
-                }
-            } label: {
-                Text("Time in video A")
-            }
-            .tint(SL.lime)
-            .accessibilityValue(String(format: "%.2f seconds", playback.currentTime))
+            OverlayScrubber(playback: playback, wasPlaying: $wasPlaying)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .slPanel(fill: SL.videoPanel, border: SL.videoBorder)
+    }
+}
+
+/// High-contrast dark-panel scrubber so the unfilled track stays clearly visible
+/// in both Light and Dark Mode.
+private struct OverlayScrubber: View {
+    let playback: PlaybackController
+    @Binding var wasPlaying: Bool
+    @State private var isScrubbing = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = Swift.max(geometry.size.width, 1)
+            let duration = Swift.max(playback.duration, 0.01)
+            let progress = CGFloat(Swift.min(Swift.max(playback.currentTime / duration, 0), 1))
+            let knobSize: CGFloat = isScrubbing ? 18 : 14
+
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.white.opacity(0.28))
+                    .frame(height: 4)
+                Capsule()
+                    .fill(SL.lime)
+                    .frame(width: width * progress, height: 4)
+                Circle()
+                    .fill(SL.knob)
+                    .frame(width: knobSize, height: knobSize)
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                    .offset(x: Swift.min(Swift.max(width * progress - knobSize / 2, 0), Swift.max(width - knobSize, 0)))
+            }
+            .frame(height: 28, alignment: .center)
+            .contentShape(Rectangle().inset(by: -8))
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if !isScrubbing {
+                            isScrubbing = true
+                            wasPlaying = playback.isPlaying
+                            playback.pause()
+                        }
+                        let fraction = Swift.min(Swift.max(value.location.x / width, 0), 1)
+                        playback.seek(to: Double(fraction) * duration)
+                    }
+                    .onEnded { _ in
+                        isScrubbing = false
+                        if wasPlaying { playback.togglePlayback() }
+                    }
+            )
+            .accessibilityElement()
+            .accessibilityLabel("Time in video A")
+            .accessibilityValue(String(format: "%.2f seconds", playback.currentTime))
+            .accessibilityAdjustableAction { direction in
+                let step = direction == .increment ? 0.5 : -0.5
+                playback.seek(to: playback.currentTime + step)
+            }
+        }
+        .frame(height: 28)
     }
 }
 
@@ -347,7 +402,10 @@ private struct ComparisonControls: View {
             VStack(alignment: .leading, spacing: 8) {
                 row(title: "Turn B", value: "\(Int(model.turn))°")
                 HStack(spacing: 10) {
-                    Slider(value: $model.turn, in: -180...180, step: 1) {
+                    // Omit `step: 1` so iOS 26 does not render 361 crowded tick marks
+                    // as a stray grey double-track line underneath the slider.
+                    Slider(value: Binding(get: { model.turn }, set: { model.turn = $0.rounded() }),
+                           in: -180...180) {
                         Text("Turn B")
                     }
                     .accessibilityValue("\(Int(model.turn)) degrees")
@@ -357,15 +415,15 @@ private struct ComparisonControls: View {
                 }
             }
 
-            HStack(spacing: 16) {
+            FlowRow(spacing: 14) {
                 if model.layout == .overlay {
                     Toggle("Lock center of mass", isOn: $model.locksCenterOfMass)
                 } else {
                     Toggle("Link cameras", isOn: $model.linksCameras)
                 }
                 Toggle("Follow", isOn: $model.follow)
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .toggleStyle(CheckToggleStyle())
             .font(.system(.caption))
             .foregroundStyle(SL.muted)

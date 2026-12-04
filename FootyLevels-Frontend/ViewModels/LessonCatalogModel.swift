@@ -21,6 +21,18 @@ struct CatalogItem: Identifiable, Hashable {
 
     var isComingSoon: Bool { source == .comingSoon }
 
+    /// The opening drills previewed on Learn's hero card.
+    var practice: [LessonLibrary.Drill] {
+        switch source {
+        case .bundled(let entry): return entry.practice
+        case .overFake:
+            return OverFakeLessonContent.drills.prefix(2).map {
+                LessonLibrary.Drill(title: $0.title, level: $0.level, reps: $0.reps)
+            }
+        case .comingSoon: return []
+        }
+    }
+
     init(id: String, title: String, subtitle: String, skills: [String] = [], thumbnail: String? = nil,
          catalog: LessonCatalog?, source: Source) {
         self.id = id
@@ -197,6 +209,17 @@ final class LessonCatalogModel {
     /// The hero lesson: a featured lesson of the role, else its easiest.
     var featured: CatalogItem? { playable.first { $0.catalog?.featured == true } ?? playable.first }
 
+    /// The next uncompleted step on the role's ladder, falling back to `featured`.
+    var nextLesson: CatalogItem? {
+        path.first { $0.state == .next }?.item ?? featured
+    }
+
+    /// Roles that have at least one playable lesson right now, in taxonomy order.
+    var readyRoles: [LessonTaxonomy.Role] {
+        let readyIds = Set(items.filter { !$0.isComingSoon }.compactMap { $0.catalog?.role })
+        return taxonomy.roles.filter { readyIds.contains($0.id) }
+    }
+
     /// One shelf per game moment of the role, in taxonomy order, including empty ones
     /// (they show "coming soon" so the shape of the role is visible before its content).
     var shelves: [Shelf] {
@@ -276,10 +299,13 @@ final class LessonCatalogModel {
         .sorted(by: byLevel)
     }
 
-    /// How many results there would be with one more value of a facet chosen, for the filter sheet.
+    /// How many lessons match `value` in `facet` alongside the search and other active facets.
+    /// Clearing other selections within `facet` prevents a 0-match option (e.g. Wall) from
+    /// inheriting the union count of an already-ticked sibling (e.g. Solo).
     func count(adding value: String, to facet: CatalogFilters.Facet) -> Int {
         var trial = filters
-        if !trial.contains(facet, value) { trial.toggle(facet, value) }
+        trial.clear(facet)
+        trial.toggle(facet, value)
         return results(with: trial).count
     }
 

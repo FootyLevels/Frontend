@@ -90,6 +90,7 @@ final class PoseInspectorModel {
         let entity = Entity(); entity.name = "body"
         entity.components.set(ModelComponent(mesh: try mesh.makeResource(name: "key-frame"), materials: [material]))
         entity.components.set(GroundingShadowComponent(castsShadow: true))
+        entity.components.set(StageAppearanceComponent(materialIndex: 0, color: SL.bodyTint))
         entity.position = -SIMD3(bounds.center.x, bounds.min.y, bounds.center.z)
         let stage = await StageBuilder.makeStage(content: [entity], floorCenter: .zero, floorSize: 10)
         return (stage.root,entity)

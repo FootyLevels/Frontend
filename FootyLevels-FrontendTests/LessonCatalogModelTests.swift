@@ -186,7 +186,9 @@ struct LessonCatalogModelTests {
         let model = try model()
         #expect(model.count(adding: "solo", to: .setup) == 2)
         model.filters.toggle(.setup, "solo")
-        #expect(model.count(adding: "partner", to: .setup) == 3)
+        // Counts within the same facet reflect each option's own matches, never jumping 0-match options up.
+        #expect(model.count(adding: "partner", to: .setup) == 1)
+        #expect(model.count(adding: "wall", to: .setup) == 0)
         #expect(model.count(adding: "4", to: .level) == 1)
         model.filters.toggle(.level, "4")
         #expect(model.activeChips.map(\.label) == ["4 · Advanced", "Solo"])
@@ -195,6 +197,14 @@ struct LessonCatalogModelTests {
         model.query = "chop"
         model.clearFilters()
         #expect(!model.isFiltering && model.query.isEmpty)
+    }
+
+    @Test func nextLessonFollowsTheLadderAndReadyRolesListsPlayableRoles() throws {
+        let model = try model()
+        #expect(model.nextLesson?.id == "chop")
+        model.completed = ["chop"]
+        #expect(model.nextLesson?.id == "spin")
+        #expect(model.readyRoles.map(\.id) == ["attack", "defend"])
     }
 
     @Test func switchingRoleDropsTechniquesOfTheOldRole() throws {

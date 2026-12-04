@@ -17,7 +17,7 @@
     { "id": "goalkeeper", "label": "Goalkeeper", "short": "GK" }
   ],
   "moments": [
-    { "id": "beat-your-man", "role": "attack", "label": "Beat your man", "symbol": "arrow.triangle.branch", "blurb": "One-on-one moves to get past a defender." },
+    { "id": "beat-your-man", "role": "attack", "label": "Beat your defender", "symbol": "arrow.triangle.branch", "blurb": "One-on-one moves to get past a defender." },
     { "id": "turn-away", "role": "attack", "label": "Turn away from pressure", "symbol": "arrow.uturn.backward", "blurb": "Spin off a defender who is tight behind you." },
     { "id": "first-touch", "role": "attack", "label": "Receive and first touch", "symbol": "scope", "blurb": "Control the ball into space as it arrives." },
     { "id": "shield", "role": "attack", "label": "Shield and keep it", "symbol": "figure.stand", "blurb": "Use your body to keep the ball under pressure." },

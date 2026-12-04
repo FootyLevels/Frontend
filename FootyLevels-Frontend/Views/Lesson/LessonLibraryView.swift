@@ -32,7 +32,7 @@ struct LessonLibraryView: View {
                             lessonList.padding(.horizontal, 16)
                         }
                     }
-                    .padding(.bottom, 32)
+                    .padding(.bottom, 96)
                 }
                 .onScrollGeometryChange(for: Bool.self) { geometry in
                     geometry.contentOffset.y > 240
@@ -70,10 +70,10 @@ struct LessonLibraryView: View {
         catalog?.completed = ProfileStats.completedLessons()
     }
 
-    /// The hero lesson: the selected role's featured lesson, or Chop and Spin without a catalog.
+    /// The hero lesson: the next uncompleted step on the role's ladder, else The over fake.
     private var featuredItem: CatalogItem? {
-        if let catalog { return catalog.featured }
-        return (lessons.first { $0.id == "chop-and-spin" } ?? lessons.first).map(CatalogItem.init(entry:))
+        if let catalog { return catalog.nextLesson }
+        return CatalogItem.overFake
     }
 
     /// The selected role when it has nothing to open yet.
@@ -93,13 +93,19 @@ struct LessonLibraryView: View {
                 .padding(.horizontal, 16)
         } else {
             if let role = emptyRole {
-                EmptyRoleBanner(role: role).padding(.horizontal, 16)
+                EmptyRoleBanner(role: role, readyRoles: catalog.readyRoles).padding(.horizontal, 16)
             }
             LevelPathView(model: catalog)
-            ForEach(catalog.shelves) { shelf in
+            let populated = catalog.shelves.filter { !$0.items.isEmpty }
+            let upcoming = catalog.shelves.filter { $0.items.isEmpty }.map(\.moment)
+            ForEach(populated) { shelf in
                 MomentShelf(shelf: shelf, taxonomy: catalog.taxonomy)
             }
             CollectionShelf(model: catalog)
+            if !upcoming.isEmpty {
+                UpcomingMomentsTeaser(role: catalog.currentRole, moments: upcoming)
+                    .padding(.horizontal, 16)
+            }
             AllLessonsSection(model: catalog)
                 .padding(.horizontal, 16)
         }
@@ -122,7 +128,7 @@ struct LessonLibraryView: View {
             }
             VStack(spacing: 0) {
                 NavigationLink {
-                    LessonView()
+                    PackageLessonView.overFake()
                 } label: {
                     LessonRow(thumbnail: "LessonThumb-over-fake", title: "The over fake",
                               subtitle: "Shape one way, step across the ball, then take it the other way.",
@@ -165,12 +171,12 @@ private struct LearnHero: View {
                     if let appState, appState.isLoggedIn == .loggedIn {
                         ProfileButton(user: appState.currentUser)
                     }
-                    if let featured, case .bundled(let entry) = featured.source, !entry.practice.isEmpty {
+                    if let featured, !featured.practice.isEmpty {
                         // Opens the lesson at Practise, where these drills are.
                         NavigationLink {
-                            PackageLessonView(entry: entry, startStage: .practise)
+                            CatalogDestination(item: featured, startStage: .practise)
                         } label: {
-                            PracticeCard(drills: entry.practice)
+                            PracticeCard(drills: featured.practice)
                         }
                         .buttonStyle(.plain)
                         .frame(maxWidth: 200)
@@ -233,10 +239,9 @@ private struct LearnHero: View {
                     .resizable()
                     .scaledToFill()
                     .accessibilityHidden(true)
-                // Dark mode's status bar is white, so it gets a dark band to sit on.
-                if colorScheme == .dark {
-                    LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: .center)
-                }
+                // Keep the brand mark, practise card and status bar legible over the top of the hero.
+                LinearGradient(colors: [.black.opacity(colorScheme == .dark ? 0.45 : 0.28), .clear],
+                               startPoint: .top, endPoint: .center)
                 LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
             }
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 36, bottomTrailingRadius: 36))

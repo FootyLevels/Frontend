@@ -9,7 +9,7 @@ struct CatalogDestination: View {
     var body: some View {
         switch item.source {
         case .bundled(let entry): PackageLessonView(entry: entry, startStage: startStage)
-        case .overFake: LessonView()
+        case .overFake: PackageLessonView.overFake(startStage: startStage)
         case .comingSoon: EmptyView()
         }
     }
@@ -75,7 +75,7 @@ struct LessonCard: View {
 
     var body: some View {
         CatalogLink(item: item) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 LessonThumbnail(name: item.thumbnail, size: nil)
                     .frame(width: width, height: width * 0.62)
                     .overlay(alignment: .topLeading) {
@@ -84,7 +84,7 @@ struct LessonCard: View {
                 Text(item.title)
                     .font(.system(.callout, weight: .semibold))
                     .foregroundStyle(SL.ink)
-                    .lineLimit(2, reservesSpace: true)
+                    .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 if let catalog = item.catalog {
                     // Side by side normally; stacked at accessibility text sizes so nothing clips.

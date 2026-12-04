@@ -38,6 +38,7 @@ struct CircleDetailView: View {
             }.padding(20)
         }
         .background(SL.page).slScreen()
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle(model.circle.name).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { circleMenu } }
         .refreshable { await model.refresh() }
@@ -71,7 +72,8 @@ struct CircleDetailView: View {
             if !model.circle.description.isEmpty { Text(model.circle.description).font(.callout) }
             HStack {
                 Button { showMembers = true } label: {
-                    Label("\(model.circle.memberCount) members", systemImage: "person.2")
+                    let count = model.circle.memberCount
+                    Label(count == 1 ? "1 member" : "\(count) members", systemImage: "person.2")
                 }.font(.callout.weight(.semibold))
                 Spacer()
                 Button { showShare = true } label: { Label("Share attempt", systemImage: "plus") }.buttonStyle(.slPrimary)
@@ -84,7 +86,7 @@ struct CircleDetailView: View {
             Button("Members", systemImage: "person.3") { showMembers = true }
             if model.isOwner { Button("Invite people", systemImage: "person.badge.plus") { showInvite = true } }
             Button(model.isOwner ? "Delete circle…" : "Leave circle…", systemImage: model.isOwner ? "trash" : "rectangle.portrait.and.arrow.right", role: .destructive) { confirmExit = true }
-        } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("Circle actions") }
+        } label: { Image(systemName: "ellipsis").accessibilityLabel("Circle actions") }
             .disabled(model.isWorking || model.isRemoved || !model.hasAccess)
     }
     private func postRow(_ post: CirclePost) -> some View {
@@ -175,8 +177,10 @@ private struct CircleInviteView: View {
                             .accessibilityIdentifier("generated-circle-code")
                         ShareLink(item: "Join my FootyLevels training circle ‘\(model.circle.name)’ with invite code: \(invite.code)") {
                             Label("Share invite", systemImage: "square.and.arrow.up")
-                        }.buttonStyle(.slPrimary).disabled(model.isWorking)
-                        Text("Expires \(invite.expiresAt)").font(.caption).foregroundStyle(SL.muted)
+                        }.buttonStyle(.slPrimaryWide).disabled(model.isWorking)
+                        Text("Expires \(formattedExpiry(invite.expiresAt))")
+                            .font(.caption)
+                            .foregroundStyle(SL.muted)
                     }
                     if let error = model.errorMessage { CommunityNotice(message: error) }
                     Button(model.invite == nil ? "Generate invite code" : "Replace invite code…") {
@@ -193,5 +197,13 @@ private struct CircleInviteView: View {
                     Button("Replace code") { Task { await model.generateInvite() } }
                 } message: { Text("The previous code will stop working. Existing members keep their access.") }
         }.tint(SL.tint)
+    }
+
+    private func formattedExpiry(_ raw: String) -> String {
+        if let date = ISO8601DateFormatter.fractional.date(from: raw)
+            ?? ISO8601DateFormatter().date(from: raw) {
+            return date.formatted(date: .abbreviated, time: .shortened)
+        }
+        return raw
     }
 }

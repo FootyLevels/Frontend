@@ -264,7 +264,7 @@ struct PipelineBar: View {
                 } label: {
                     HStack(spacing: 8) {
                         if isRunning {
-                            ProgressView().tint(.white).controlSize(.small)
+                            ProgressView().tint(SL.onGreen).controlSize(.small)
                         } else {
                             Image(systemName: "cube")
                         }
