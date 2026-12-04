@@ -29,6 +29,8 @@ final class PackageLessonModel {
     var overlays = LessonOverlays() { didSet { lastGhostTime = -1; redraw() } }
     /// Flips the video and the 3D, to learn the move on the other foot.
     var mirror = false { didSet { stageRoot?.scale.x = mirror ? -1 : 1; hasTrackedTarget = false; redraw() } }
+    /// How the body, its ghost and the ball are drawn; shared by every 3D screen.
+    var bodyStyle = BodyStyle.saved { didSet { BodyStyle.saved = bodyStyle; applyBodyStyle() } }
     var angle: CameraAngle = .source
     private(set) var loop: ClosedRange<Double>?
     private(set) var stageRoot: Entity?
@@ -126,6 +128,12 @@ final class PackageLessonModel {
         return m
     }
 
+    private func applyBodyStyle() {
+        body?.style = bodyStyle
+        ghost?.style = bodyStyle
+        ball.components.set(StageBuilder.ballModel(radius: Float(analysis.ballDiameter / 2), style: bodyStyle))
+    }
+
     private func buildStage(_ clip: MotionClip) async throws -> Entity {
         // Highlight 0 is the mesh's left foot, 1 its right; their colours follow the jobs.
         let body = try AnimatedBodyMesh(
@@ -141,9 +149,8 @@ final class PackageLessonModel {
         self.ghost = ghost
 
         ball.name = "lesson-ball"
-        ball.components.set(ModelComponent(mesh: .generateSphere(radius: Float(analysis.ballDiameter / 2)),
-                                           materials: [StageBuilder.ballMaterial]))
         ball.isEnabled = false
+        applyBodyStyle()
 
         trails = [
             LessonTrail(name: "trail-body", color: .white, radius: 0.02),

@@ -148,11 +148,7 @@ struct CirclePostView: View {
                         systemImage: "location",
                         isOn: Binding(get: { motion.follow }, set: { motion.follow = $0 })
                     )
-                    SLToggleChip(
-                        title: "Wireframe",
-                        systemImage: "square.grid.3x3",
-                        isOn: Binding(get: { motion.wireframe }, set: { motion.wireframe = $0 })
-                    )
+                    SLBodyStyleMenu(selection: Binding(get: { motion.bodyStyle }, set: { motion.bodyStyle = $0 }))
                 }
                 Button("Close 3D motion") { model.closeMotion() }
                     .buttonStyle(.slSecondary)

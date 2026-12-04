@@ -43,7 +43,13 @@ final class MotionPlayerViewModel {
             }
         }
     }
-    var wireframe = false { didSet { body?.wireframe = wireframe } }
+    /// How the body and ball are drawn; shared by every 3D screen.
+    var bodyStyle = BodyStyle.saved { didSet { BodyStyle.saved = bodyStyle; applyBodyStyle() } }
+    /// The older on/off switch: on is Mesh, off is Solid.
+    var wireframe: Bool {
+        get { bodyStyle == .mesh }
+        set { bodyStyle = newValue ? .mesh : .solid }
+    }
 
     @ObservationIgnored let camera = OrbitCamera()
     @ObservationIgnored private let assets: any MotionAssetSource
@@ -54,6 +60,8 @@ final class MotionPlayerViewModel {
     @ObservationIgnored private var isClosed = false
     @ObservationIgnored private var body: AnimatedBodyMesh?
     @ObservationIgnored private var ball: Entity?
+    /// The ball's own mesh (SAM 3D Objects' or a sphere), kept for switching back from Dots.
+    @ObservationIgnored private var ballMesh: MeshResource?
     /// Decoded `uint16` values per chunk index.
     @ObservationIgnored private var chunks: [Int: [UInt16]] = [:]
     /// Chunk index for every frame, so lookup during playback is O(1).
@@ -130,6 +138,8 @@ final class MotionPlayerViewModel {
             let ball = await ballTask
             try requireActive(scope)
             self.ball = ball
+            ballMesh = ball?.components[ModelComponent.self]?.mesh
+            applyBodyStyle()
 
             // A generous floor centred on the action, in 25 cm cells like the
             // web viewer's grid.
@@ -203,6 +213,18 @@ final class MotionPlayerViewModel {
         try assets.checkSession(); try Task.checkCancellation()
         guard !isClosed else { throw CancellationError() }
         return values
+    }
+
+    private func applyBodyStyle() {
+        body?.style = bodyStyle
+        guard let ball, let ballMesh, let sequence else { return }
+        if bodyStyle == .dots {
+            ball.components.set(StageBuilder.ballModel(radius: Float(sequence.ball.diameter / 2), style: .dots))
+        } else {
+            var material = StageBuilder.ballMaterial
+            material.triangleFillMode = bodyStyle == .mesh ? .lines : .fill
+            ball.components.set(ModelComponent(mesh: ballMesh, materials: [material]))
+        }
     }
 
     /// The football: SAM 3D Objects' mesh when available, else a plain sphere.

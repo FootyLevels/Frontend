@@ -427,11 +427,7 @@ struct CloudProjectStatusView: View {
                     systemImage: "location",
                     isOn: Binding(get: { motion.follow }, set: { motion.follow = $0 })
                 )
-                SLToggleChip(
-                    title: "Wireframe",
-                    systemImage: "square.grid.3x3",
-                    isOn: Binding(get: { motion.wireframe }, set: { motion.wireframe = $0 })
-                )
+                SLBodyStyleMenu(selection: Binding(get: { motion.bodyStyle }, set: { motion.bodyStyle = $0 }))
             }
 
             AdaptiveVideoContainer(
@@ -555,5 +551,34 @@ struct SLToggleChip: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityValue(isOn ? "On" : "Off")
+    }
+}
+
+/// The 3D style (Mesh, Dots, Solid) as a chip that opens a menu, beside the toggle chips.
+struct SLBodyStyleMenu: View {
+    @Binding var selection: BodyStyle
+
+    var body: some View {
+        Menu {
+            Picker("3D style", selection: $selection) {
+                ForEach(BodyStyle.allCases) { Text($0.label).tag($0) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "square.grid.3x3")
+                    .font(.caption.weight(.semibold))
+                Text(selection.label)
+                    .font(.caption.weight(.semibold))
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+            }
+            .foregroundStyle(SL.ink)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(SL.raised, in: Capsule())
+            .overlay(Capsule().stroke(SL.cardBorder))
+        }
+        .accessibilityLabel("3D style")
+        .accessibilityValue(selection.label)
     }
 }
