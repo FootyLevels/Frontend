@@ -191,12 +191,15 @@ struct LessonPackageTests {
         let analysis = model.package.analysis
         let radius = Float(analysis.ballDiameter / 2)
 
-        let spin = try #require(model.package.document.skills.first { $0.id == "spin" })
-        #expect(spin.ballLeavesGround == false)
-        model.select(spin.id)
-        let airborne = framesInRange(spin.range, model.package).filter { analysis.frames.ballAir[$0] == 1 && analysis.frames.ball[$0] != nil }
-        #expect(!airborne.isEmpty)
-        for frame in airborne {
+        // The Cruyff chop: the spin's shot has no trustworthy ball once the pipeline cleans it.
+        let chop = try #require(model.package.document.skills.first { $0.id == "chop" })
+        #expect(chop.ballLeavesGround == false)
+        model.select(chop.id)
+        // The pipeline's clean-up already drops most frames the tracker wrongly puts in the air, so
+        // check every ball frame of the move, whatever the tracker said.
+        let tracked = framesInRange(chop.range, model.package).filter { analysis.frames.ball[$0] != nil }
+        #expect(!tracked.isEmpty)
+        for frame in tracked {
             #expect(model.ballPosition(frame: frame)?.y == radius)
         }
 
