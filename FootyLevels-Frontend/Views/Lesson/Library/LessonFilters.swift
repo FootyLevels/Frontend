@@ -82,11 +82,12 @@ struct LessonFilterBar: View {
             LessonFilterSheet(model: model, facet: facet)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+                .presentationBackground(SL.page)
         }
     }
 }
 
-/// One facet's values with a tick, and how many lessons each would leave.
+/// One facet's values with a tick, and how many lessons match each option.
 struct LessonFilterSheet: View {
     @Bindable var model: LessonCatalogModel
     let facet: CatalogFilters.Facet
@@ -101,7 +102,8 @@ struct LessonFilterSheet: View {
                         let count = model.count(adding: option.value, to: facet)
                         Button { model.filters.toggle(facet, option.value) } label: {
                             HStack {
-                                Text(option.label).foregroundStyle(SL.ink)
+                                Text(option.label)
+                                    .foregroundStyle(count == 0 && !isOn ? SL.muted : SL.ink)
                                 Spacer()
                                 Text("\(count)")
                                     .monospacedDigit()
@@ -112,13 +114,17 @@ struct LessonFilterSheet: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
+                        .listRowBackground(SL.card)
                         .accessibilityAddTraits(isOn ? .isSelected : [])
-                        .accessibilityValue("\(count) lessons")
+                        .accessibilityValue("\(count) \(count == 1 ? "lesson" : "lessons")")
                     }
                 } footer: {
-                    Text("Any of the ticked values. Numbers count lessons with your other filters.")
+                    Text("Pick one or more. Numbers show lessons matching each option with your other filters.")
+                        .foregroundStyle(SL.muted)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(SL.page)
             .navigationTitle(facet.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -132,6 +138,8 @@ struct LessonFilterSheet: View {
                 }
             }
         }
+        .background(SL.page)
+        .tint(SL.tint)
     }
 }
 

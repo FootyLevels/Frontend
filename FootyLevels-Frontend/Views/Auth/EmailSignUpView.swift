@@ -38,12 +38,13 @@ struct EmailSignUpView: View {
                 // --- Name Input ---
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Full Name").font(.headline).foregroundStyle(SL.ink)
-                    TextField("John Doe", text: $signUpVM.name)
+                    TextField("Your name", text: $signUpVM.name)
                         .textContentType(.name)
                         .textInputAutocapitalization(.words)
                         .focused($focus, equals: .name)
                         .submitLabel(.next)
                         .onSubmit { focus = .email }
+                        .disabled(signUpVM.isLoading)
                         .slField()
                 }
 
@@ -58,6 +59,7 @@ struct EmailSignUpView: View {
                         .focused($focus, equals: .email)
                         .submitLabel(.next)
                         .onSubmit { focus = .password }
+                        .disabled(signUpVM.isLoading)
                         .slField()
                 }
 
@@ -70,6 +72,7 @@ struct EmailSignUpView: View {
                         .focused($focus, equals: .password)
                         .submitLabel(.next)
                         .onSubmit { focus = .confirm }
+                        .disabled(signUpVM.isLoading)
                         .slField()
                 }
 
@@ -81,6 +84,7 @@ struct EmailSignUpView: View {
                         .focused($focus, equals: .confirm)
                         .submitLabel(.go)
                         .onSubmit(signUp)
+                        .disabled(signUpVM.isLoading)
                         .slField()
 
                     // Validation Message
@@ -96,10 +100,17 @@ struct EmailSignUpView: View {
                 }
 
                 // --- Sign Up Button ---
-                Button("Sign Up", action: signUp)
-                    .buttonStyle(.slPrimaryWide)
-                    .disabled(!canSignUp)
-                    .padding(.top, 10)
+                Button(action: signUp) {
+                    HStack(spacing: 8) {
+                        if signUpVM.isLoading {
+                            SLActivityIndicator(size: 16, color: SL.muted)
+                        }
+                        Text(signUpVM.isLoading ? "Creating account…" : "Sign Up")
+                    }
+                }
+                .buttonStyle(.slPrimaryWide)
+                .disabled(!canSignUp)
+                .padding(.top, 10)
             }
             .padding(.horizontal, 30)
             .padding(.vertical, 24)

@@ -79,7 +79,7 @@ struct SubjectBoxOverlay: View {
                     width: max(0,box[2]-box[0])*size.width, height: max(0,box[3]-box[1])*size.height)
                 ZStack(alignment: .topLeading) {
                     Path { path in path.addRect(CGRect(origin: .zero,size: size)); path.addRect(rect) }
-                        .fill(SL.ink.opacity(0.4),style: FillStyle(eoFill: true))
+                        .fill(Color.black.opacity(0.45),style: FillStyle(eoFill: true))
                     Rectangle().stroke(SL.accentLine,lineWidth: 2).frame(width: rect.width,height: rect.height)
                         .offset(x: rect.minX,y: rect.minY)
                 }.contentShape(Rectangle()).highPriorityGesture(DragGesture(minimumDistance: 2).onChanged { value in

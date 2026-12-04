@@ -17,10 +17,10 @@ struct MainTabView: View {
                 LessonLibraryView(appState: appState)
             }
             Tab("Overlay", systemImage: "square.2.layers.3d") {
-                OverlayDifferenceView(library: library)
+                OverlayDifferenceView(appState: appState, library: library)
             }
             Tab("Community", systemImage: "person.3") {
-                CommunityView(hasAccount: appState?.isLoggedIn == .loggedIn)
+                CommunityView(hasAccount: appState?.isLoggedIn == .loggedIn, appState: appState)
             }
             Tab("Videos", systemImage: "film.stack") {
                 ProjectsListView(appState: appState, viewModel: library)
@@ -33,7 +33,7 @@ struct MainTabView: View {
         // Over the tab bar too, so the whole app blurs behind the card.
         .overlay {
             if profile.isOpen, let appState {
-                ProfileCardOverlay(user: appState.currentUser, origin: profile.origin) {
+                ProfileCardOverlay(user: appState.currentUser, appState: appState, origin: profile.origin) {
                     profile.dismiss()
                 } onLogOut: {
                     profile.dismiss()

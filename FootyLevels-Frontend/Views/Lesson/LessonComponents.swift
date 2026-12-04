@@ -365,11 +365,12 @@ struct NumberBadge: View {
     let text: String
     var filled = false
     var color: Color = SL.green
+    var filledForeground: Color = SL.onGreen
 
     var body: some View {
         Text(text)
             .font(.system(.caption, weight: .semibold).monospacedDigit())
-            .foregroundStyle(filled ? .white : SL.ink)
+            .foregroundStyle(filled ? filledForeground : SL.ink)
             .scaledFrame(width: 26, relativeTo: .caption)
             .background(filled ? color : .clear, in: Circle())
             .overlay(Circle().stroke(filled ? color : SL.cardBorder, lineWidth: 1.5))

@@ -107,8 +107,8 @@ enum SL {
         }
     }
 
-    // 3D scene, as UIColor for RealityKit materials. RealityKit reads the colour when
-    // a material is made, so a scene built in one appearance keeps it until rebuilt.
+    // 3D scene, as UIColor for RealityKit materials. `ModelStageView` refreshes these
+    // live via `StageBuilder.refreshAppearance` whenever Light ↔ Dark changes.
     static let bodyTint = UIColor(light: "6B8E2E", dark: "C6F24E")
     // The two bodies in the overlay. Blue and orange stay apart with red-green
     // color blindness, where green and orange would not.

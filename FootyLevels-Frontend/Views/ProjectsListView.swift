@@ -91,7 +91,7 @@ struct ProjectsListView: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 8)
-                .padding(.bottom, 28)
+                .padding(.bottom, 96)
             }
             .background(SL.page)
             .slScreen()
@@ -238,10 +238,13 @@ struct ProjectsListView: View {
                     Text(draft.title).font(.headline)
                     Text(draft.discarding ? "Removal waiting to complete" : "Saved on this device · upload unfinished")
                         .font(.caption).foregroundStyle(SL.muted)
-                    HStack {
+                    HStack(spacing: 10) {
                         Button(draft.discarding ? "Retry removal" : "Resume") { cloud.resume(draft) }
+                            .buttonStyle(.slPrimary)
                         if !draft.discarding {
                             Button("Discard", role: .destructive) { cloud.discard(draft) }
+                                .buttonStyle(.slSecondary)
+                                .tint(SL.errorText)
                         }
                     }.disabled(cloud.isBusy || cloud.isLoading)
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -251,17 +254,22 @@ struct ProjectsListView: View {
                 privateProjectCard(project)
             }
             if !cloud.deletions.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("REMOVAL STATUS").font(.caption.bold())
+                VStack(alignment: .leading, spacing: 10) {
+                    Eyebrow(text: "REMOVAL STATUS", color: SL.muted)
                     ForEach(cloud.deletions) { removal in
                         Text(removal.statusText).font(.callout).foregroundStyle(SL.muted)
                     }
                     Button("Check removal status") { Task { await cloud.refresh() } }
+                        .buttonStyle(.slSecondary)
                         .disabled(cloud.isBusy || cloud.isLoading)
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(SL.page, in: RoundedRectangle(cornerRadius: 12))
+                    .slPanel()
             }
-            if cloud.hasMore { Button("Load more projects") { Task { await cloud.refresh(more: true) } }.disabled(cloud.isBusy || cloud.isLoading) }
+            if cloud.hasMore {
+                Button("Load more projects") { Task { await cloud.refresh(more: true) } }
+                    .buttonStyle(.slSecondary)
+                    .disabled(cloud.isBusy || cloud.isLoading)
+            }
             importPicker { Label(cloud.projects.isEmpty ? "Import a video" : "Import another video", systemImage: "photo.on.rectangle") }
                 .buttonStyle(.slPrimaryWide)
             Button {
@@ -283,36 +291,132 @@ struct ProjectsListView: View {
     }
 
     private func privateProjectCard(_ project: CloudProject) -> some View {
-        HStack(spacing: 8) {
-            NavigationLink(value: project) {
-                HStack(spacing: 14) {
-                    Group {
-                        if project.state == "preparing" { SLActivityIndicator(size: 22) }
-                        else { Image(systemName: "lock.fill").foregroundStyle(SL.green) }
+        NavigationLink(value: project) {
+            HStack(spacing: 14) {
+                privateProjectThumbnail(project)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(project.title)
+                        .font(SL.display(.body))
+                        .foregroundStyle(SL.ink)
+                        .lineLimit(2)
+                        .padding(.trailing, 32)
+
+                    if let metadata = privateMetadataLine(for: project) {
+                        Text(metadata)
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(SL.muted)
+                            .lineLimit(1)
                     }
-                    .scaledFrame(width: 42, height: 48)
-                    .background(SL.iconTile, in: RoundedRectangle(cornerRadius: 10))
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(project.title).font(.headline).foregroundStyle(SL.ink)
-                        Text(project.state == "preparing" ? "Preparing your video…" : project.statusText)
-                            .font(.subheadline).foregroundStyle(project.state == "rejected" ? SL.errorText : SL.muted)
-                        if project.state == "preparing" {
-                            Text("Upload complete. Playback and key frames are next.")
-                                .font(.caption).foregroundStyle(SL.muted)
-                        }
-                        if let label = project.label { Text(label).font(.caption).foregroundStyle(SL.muted) }
+
+                    if let label = project.label, !label.isEmpty {
+                        Text(label)
+                            .font(.caption)
+                            .foregroundStyle(SL.muted)
+                            .lineLimit(1)
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(SL.muted)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            Button(role: .destructive) { deletionTarget = project } label: {
-                Image(systemName: "trash").frame(width: 44, height: 44)
+
+                    if project.state == "preparing" {
+                        Text("Preparing your video…")
+                            .font(.caption)
+                            .foregroundStyle(SL.muted)
+                    } else if project.state == "rejected" {
+                        Text(project.statusText)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(SL.errorText)
+                    } else {
+                        StatusDot(text: privateStatusSummary(for: project),
+                                  ready: project.state == "ready")
+                    }
+                }
+
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(SL.muted)
+                    .accessibilityHidden(true)
             }
-            .tint(SL.errorText)
-            .accessibilityLabel("Delete \(project.title)")
+            .padding(12)
+            .slPanel(fill: SL.card, border: SL.cardBorder, radius: 12)
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            Menu {
+                Button(role: .destructive) {
+                    deletionTarget = project
+                } label: {
+                    Label("Delete recording…", systemImage: "trash")
+                }
+                .disabled(cloud.isBusy || cloud.isLoading)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(.subheadline, weight: .semibold))
+                    .foregroundStyle(SL.muted)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("More actions for \(project.title)")
+        }
+        .contextMenu {
+            Button(role: .destructive) {
+                deletionTarget = project
+            } label: {
+                Label("Delete recording…", systemImage: "trash")
+            }
             .disabled(cloud.isBusy || cloud.isLoading)
-        }.padding(14).slPanel()
+        }
+        .task(id: "\(project.id)-\(project.inputRevision)-\(project.state)") {
+            await cloud.loadThumbnail(for: project)
+        }
+    }
+
+    private func privateProjectThumbnail(_ project: CloudProject) -> some View {
+        ZStack {
+            SL.videoStage
+            if project.state == "preparing" {
+                SLActivityIndicator(size: 20, color: SL.lime)
+            } else if let image = cloud.thumbnails[project.id] {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "film")
+                    .font(.title3)
+                    .foregroundStyle(SL.videoMuted)
+            }
+        }
+        .frame(width: 64, height: 84)
+        .clipped()
+        .overlay(alignment: .bottomTrailing) {
+            if project.state != "preparing" {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(SL.videoText)
+                    .padding(4)
+                    .background(Color.black.opacity(0.6), in: Circle())
+                    .padding(4)
+                    .accessibilityHidden(true)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func privateMetadataLine(for project: CloudProject) -> String? {
+        var parts: [String] = []
+        if let duration = project.preparedMedia?.duration {
+            parts.append(String(format: "%.1f s", duration))
+        }
+        if let created = cloud.createdDates[project.id] {
+            parts.append(created.formatted(date: .abbreviated, time: .shortened))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func privateStatusSummary(for project: CloudProject) -> String {
+        if project.latestLessonId != nil { return "Lesson ready" }
+        if project.latestReconstructionId != nil { return "3D ready" }
+        return project.statusText
     }
 
     private func number(for projectId: String) -> Int {
@@ -476,17 +580,17 @@ struct ProjectsListView: View {
             }
         }
         if !hasAccount {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                showServerSettings = true
-            } label: {
-                Label("Server", systemImage: "server.rack")
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showServerSettings = true
+                } label: {
+                    Label("Server", systemImage: "server.rack")
+                }
             }
         }
-        }
-        if let appState {
-            ToolbarItem(placement: .topBarLeading) {
-                ProfileButton(user: appState.currentUser, size: 32, style: .plain)
+        if hasAccount, let appState {
+            ToolbarItem(placement: .topBarTrailing) {
+                ProfileButton.toolbar(user: appState.currentUser)
             }
         }
     }
