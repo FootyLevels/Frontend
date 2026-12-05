@@ -1,0 +1,22 @@
+{
+  "images": [
+    {
+      "filename": "thumb-Lesson-claim-the-cross-olive.jpg",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "thumb-Lesson-claim-the-cross-lime.jpg",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "images": [
+    {
+      "filename": "thumb-Lesson-defensive-header-olive.jpg",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "thumb-Lesson-defensive-header-lime.jpg",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

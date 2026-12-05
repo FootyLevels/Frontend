@@ -1,0 +1,22 @@
+{
+  "images": [
+    {
+      "filename": "thumb-Lesson-read-the-cut-olive.jpg",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "thumb-Lesson-read-the-cut-lime.jpg",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

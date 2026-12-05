@@ -1,0 +1,22 @@
+{
+  "images": [
+    {
+      "filename": "thumb-Lesson-gk-distribution-olive.jpg",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "thumb-Lesson-gk-distribution-lime.jpg",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

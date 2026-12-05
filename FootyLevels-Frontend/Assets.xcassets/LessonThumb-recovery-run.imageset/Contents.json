@@ -1,0 +1,22 @@
+{
+  "images": [
+    {
+      "filename": "thumb-Lesson-recovery-run-olive.jpg",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "thumb-Lesson-recovery-run-lime.jpg",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
