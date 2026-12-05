@@ -144,7 +144,7 @@ extension UIColor {
 
 // MARK: - Shared pieces
 
-/// The skewed three-bar logo followed by "footy**levels**". The last bar carries the
+/// The app icon's three-bar mark followed by the FootyLevels wordmark. The last bar carries the
 /// data colour: olive in light mode, lime in dark mode.
 struct BrandMark: View {
     var size: CGFloat = 24
@@ -161,15 +161,15 @@ struct BrandMark: View {
         HStack(spacing: size * 0.4) {
             TimelineView(.animation(paused: !levels || reduceMotion)) { context in
                 let time = context.date.timeIntervalSinceReferenceDate
-                HStack(alignment: .center, spacing: size * 0.14) {
-                    bar(0, height: 0.8, color: onImage ? .white : SL.ink, time: time)
+                HStack(alignment: .bottom, spacing: size * 0.09) {
+                    bar(0, height: 0.83, color: onImage ? .white : SL.ink, time: time)
                     bar(1, height: 1, color: onImage ? .white : SL.ink, time: time)
-                    bar(2, height: 0.57, color: onImage ? SL.lime : SL.data, time: time)
+                    bar(2, height: 0.62, color: onImage ? SL.lime : SL.data, time: time)
                         .shadow(color: SL.lime.opacity(levels && onImage && !reduceMotion ? 0.8 : 0), radius: size * 0.25)
                 }
             }
             .frame(height: size)
-            .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.36, d: 1, tx: size * 0.18, ty: 0))
+            .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.28, d: 1, tx: size * 0.14, ty: 0))
 
             // The wordmark is a logo, so it keeps its drawn size instead of scaling with text.
             Text("\(Text("Footy").font(.geist(size: size, weight: .heavy)))\(Text("Levels").font(.geist(size: size, weight: .medium)))")
@@ -186,7 +186,7 @@ struct BrandMark: View {
         let level = levels && !reduceMotion ? Self.levelScale(bar: index, at: time) : 1
         return Rectangle()
             .fill(color)
-            .frame(width: size * 0.2, height: size * height)
+            .frame(width: size * 0.32, height: size * height)
             .scaleEffect(x: 1, y: (drawn ? 1 : 0) * level, anchor: .bottom)
             .animation(reduceMotion ? nil : .spring(duration: 0.38, bounce: 0.35).delay(Double(index) * 0.09), value: drawn)
     }
