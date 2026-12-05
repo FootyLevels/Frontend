@@ -26,8 +26,8 @@ struct OverlayDifferenceView: View {
                 TabHero(eyebrow: "COMPARE YOUR MOVEMENT",
                         title: "Two attempts.\nSee what changes.",
                         subtitle: "Pick your attempt and a reference, then watch both bodies move together in 3D.",
-                        art: .pair("LessonThumb-over-fake", "LessonThumb-chop-and-spin"),
-                        appState: appState, topInset: topInset, height: 340) { EmptyView() }
+                        image: "HeroOverlay",
+                        appState: appState, topInset: topInset) { EmptyView() }
             } content: {
                 VStack(alignment: .leading, spacing: 16) {
                     if let error = viewModel.errorMessage ?? (hasAccount ? cloud.errorMessage : nil) {

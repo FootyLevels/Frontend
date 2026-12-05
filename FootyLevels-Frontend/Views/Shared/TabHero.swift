@@ -38,23 +38,14 @@ struct HeroPage<Hero: View, Content: View>: View {
     }
 }
 
-/// What sits behind a tab's hero.
-enum HeroArt {
-    /// A lesson still, turned monochrome and toned with `tint`.
-    case still(String, tint: Color = HeroArt.olive)
-    /// Two stills side by side, toned with the overlay's A and B colours.
-    case pair(String, String)
-    /// Learn's hero grade: a muted olive rather than the neon lime used for data.
-    static let olive = Color(hex: "A9C46A")
-}
-
-/// The top of Overlay, Community and Videos, in the same language as Learn's hero: a toned,
+/// The top of Overlay, Community and Videos, in the same language as Learn's hero: a graded,
 /// full-bleed photograph, the brand and profile, a large headline and up to two actions.
 struct TabHero<Actions: View, Accessory: View>: View {
     let eyebrow: String
     let title: String
     let subtitle: String
-    let art: HeroArt
+    /// A full-bleed photograph, already graded for the hero, with dark space at the bottom for text.
+    let image: String
     var appState: AppStateViewModel?
     let topInset: CGFloat
     var height: CGFloat = 380
@@ -100,7 +91,11 @@ struct TabHero<Actions: View, Accessory: View>: View {
         .background {
             ZStack {
                 Color.black
-                artwork
+                // Pinned to the top: the artwork keeps its subject high and its dark turf at the bottom.
+                Color.clear.overlay(alignment: .top) {
+                    Image(image).resizable().scaledToFill()
+                }
+                .clipped()
                 LinearGradient(colors: [.black.opacity(colorScheme == .dark ? 0.5 : 0.35), .clear],
                                startPoint: .top, endPoint: .center)
                 LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .center, endPoint: .bottom)
@@ -109,38 +104,12 @@ struct TabHero<Actions: View, Accessory: View>: View {
             .accessibilityHidden(true)
         }
     }
-
-    @ViewBuilder private var artwork: some View {
-        switch art {
-        case .still(let name, let tint):
-            toned(name, tint)
-        case .pair(let first, let second):
-            HStack(spacing: 2) {
-                toned(first, Color(uiColor: SL.overlayFirst))
-                toned(second, Color(uiColor: SL.overlaySecond))
-            }
-        }
-    }
-
-    /// Monochrome, then multiplied by the tint: the same grade as Learn's hero still.
-    private func toned(_ name: String, _ tint: Color) -> some View {
-        Color.clear.overlay {
-            Image(name)
-                .resizable()
-                .scaledToFill()
-                .grayscale(1)
-                .contrast(1.15)
-                .colorMultiply(tint)
-                .brightness(-0.12)
-        }
-        .clipped()
-    }
 }
 
 extension TabHero where Accessory == EmptyView {
-    init(eyebrow: String, title: String, subtitle: String, art: HeroArt, appState: AppStateViewModel?,
+    init(eyebrow: String, title: String, subtitle: String, image: String, appState: AppStateViewModel?,
          topInset: CGFloat, height: CGFloat = 380, @ViewBuilder actions: () -> Actions) {
-        self.init(eyebrow: eyebrow, title: title, subtitle: subtitle, art: art, appState: appState,
+        self.init(eyebrow: eyebrow, title: title, subtitle: subtitle, image: image, appState: appState,
                   topInset: topInset, height: height, actions: actions, accessory: { EmptyView() })
     }
 }

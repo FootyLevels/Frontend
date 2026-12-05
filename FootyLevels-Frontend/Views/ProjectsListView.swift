@@ -39,7 +39,7 @@ struct ProjectsListView: View {
                 TabHero(eyebrow: "THE SKILL BREAKDOWN",
                         title: "See the move.\nUnderstand the motion.",
                         subtitle: "Slow it down, find the key moments and explore the body from every angle.",
-                        art: .still("LessonThumb-first-touch-control"),
+                        image: "HeroVideos",
                         appState: appState, topInset: topInset) {
                     importPicker { Text(hasAccount && !cloud.projects.isEmpty ? "Import video" : "Import a video") }
                         .buttonStyle(HeroPrimaryButtonStyle(symbol: "plus"))

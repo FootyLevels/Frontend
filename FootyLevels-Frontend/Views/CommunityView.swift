@@ -13,7 +13,7 @@ struct CommunityView: View {
                 TabHero(eyebrow: "TRAIN TOGETHER",
                         title: "Your people.\nYour next attempt.",
                         subtitle: "Share an attempt with a private circle and get feedback pinned to the exact moment.",
-                        art: .still("LessonThumb-jockey-inside"),
+                        image: "HeroCommunity",
                         appState: appState, topInset: topInset) {
                     if hasAccount {
                         Button("Create circle") { form = .create }
