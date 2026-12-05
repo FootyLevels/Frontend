@@ -11,18 +11,18 @@ struct UploadProgressOverlay: View {
                 SLActivityIndicator(size: 28)
                 switch phase {
                 case .importing:
-                    Text("Preparing video…").font(.headline)
+                    Text("Preparing video…").font(.geist(.headline))
                     Text("Getting your clip ready to upload.")
-                        .font(.footnote).foregroundStyle(SL.muted)
+                        .font(.geist(.footnote)).foregroundStyle(SL.muted)
                 case .uploading(let fraction):
-                    Text("Uploading your video").font(.headline)
+                    Text("Uploading your video").font(.geist(.headline))
                     ProgressView(value: fraction).tint(SL.tint)
                     Text("\(Int(fraction * 100))%")
-                        .font(.subheadline.monospacedDigit())
+                        .font(.geistMono(.subheadline))
                 case .processing:
-                    Text("Preparing playback…").font(.headline)
+                    Text("Preparing playback…").font(.geist(.headline))
                     Text("Your upload is complete. The server is preparing your video and key frames.")
-                        .font(.footnote).foregroundStyle(SL.muted)
+                        .font(.geist(.footnote)).foregroundStyle(SL.muted)
                 }
             }
             .multilineTextAlignment(.center)

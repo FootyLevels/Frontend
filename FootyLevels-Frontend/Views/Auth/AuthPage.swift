@@ -44,7 +44,7 @@ struct AuthPage: View {
                         VStack(alignment: .leading, spacing: 10) {
                             SignInTitle(shown: launched, alive: alive)
                             Text("Choose how you want to sign in or create an account.")
-                                .font(.system(.subheadline))
+                                .font(.geist(.subheadline))
                                 .foregroundStyle(.white.opacity(0.92))
                                 .modifier(FadeUp(shown: launched, delay: 0.72))
                         }
@@ -126,7 +126,7 @@ struct AuthPage: View {
 
             if let message = authVM.errorMessage {
                 Text(message)
-                    .font(.callout)
+                    .font(.geist(.callout))
                     .foregroundStyle(SL.errorText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("signInError")
@@ -134,7 +134,7 @@ struct AuthPage: View {
 
             NavigationLink(value: AuthRoute.logIn) {
                 Text("Sign in with Email")
-                    .font(.system(.callout, weight: .semibold))
+                    .font(.geist(.callout, weight: .semibold))
                     .foregroundStyle(authVM.isLoading ? SL.muted : SL.link)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(.rect)

@@ -17,7 +17,7 @@ struct PackagePhaseDetail: View {
             if let confidence = phase.confidence {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(confidence.label.uppercased())
-                        .font(.system(.caption2, weight: .semibold))
+                        .font(.geist(.caption2, weight: .semibold))
                         .tracking(0.8)
                         .foregroundStyle(confidence.color)
                         .padding(.horizontal, 6)
@@ -25,7 +25,7 @@ struct PackagePhaseDetail: View {
                         .background(confidence.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
                     if let why = phase.why {
                         Text(why)
-                            .font(.system(.caption))
+                            .font(.geist(.caption))
                             .foregroundStyle(SL.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -43,11 +43,11 @@ struct PackagePhaseDetail: View {
     private func fact(_ label: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label.uppercased())
-                .font(.system(.caption2, weight: .semibold))
+                .font(.geist(.caption2, weight: .semibold))
                 .tracking(0.8)
                 .foregroundStyle(SL.muted)
             Text(text)
-                .font(.system(.footnote))
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -76,7 +76,7 @@ struct PackageDrillDetail: View {
         let progress = store.progress(drill.id)
         VStack(alignment: .leading, spacing: 10) {
             Text(drill.how)
-                .font(.system(.footnote))
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.ink)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
@@ -84,7 +84,7 @@ struct PackageDrillDetail: View {
                     let on = index < progress.checks.count && progress.checks[index]
                     Toggle(check, isOn: Binding(get: { on }, set: { value in store.update(drill.id) { $0.setCheck(index, value) } }))
                         .toggleStyle(CheckToggleStyle())
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .foregroundStyle(SL.ink)
                 }
             }
@@ -92,7 +92,7 @@ struct PackageDrillDetail: View {
                 Button("+1 rep") { store.update(drill.id) { $0.reps += 1 } }
                     .buttonStyle(.slPrimary)
                 Text("\(Swift.min(progress.reps, drill.reps)) / \(drill.reps)")
-                    .font(.system(.subheadline, weight: .semibold).monospacedDigit())
+                    .font(.geist(.subheadline, weight: .semibold).monospacedDigit())
                     .foregroundStyle(SL.ink)
                 Spacer(minLength: 0)
                 Button {
@@ -114,7 +114,7 @@ struct PackageDrillDetail: View {
             }
             .accessibilityHidden(true)
             Button("Reset this drill") { store.reset(drill.id) }
-                .font(.system(.caption))
+                .font(.geist(.caption))
                 .foregroundStyle(SL.muted)
                 .minimumTapArea()
         }
@@ -175,7 +175,7 @@ struct PackageChallengeDetail: View {
 
     private func feedback(_ good: Bool, _ text: String) -> some View {
         Text(text)
-            .font(.system(.footnote))
+            .font(.geist(.footnote))
             .foregroundStyle(SL.ink)
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -213,7 +213,7 @@ struct PackageChallengeDetail: View {
         let isRight = option == correct
         return Button(action: action) {
             Text(text)
-                .font(.system(.subheadline))
+                .font(.geist(.subheadline))
                 .foregroundStyle(SL.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
@@ -282,7 +282,7 @@ struct PackageChallengeDetail: View {
                 ForEach(Array(picked.enumerated()), id: \.offset) { index, id in
                     let right = index < correct.count && correct[index] == id
                     Text("\(index + 1). \(name(id))")
-                        .font(.system(.caption, weight: .semibold))
+                        .font(.geist(.caption, weight: .semibold))
                         .foregroundStyle(right ? SL.onGreen : .white)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
@@ -293,7 +293,7 @@ struct PackageChallengeDetail: View {
             FlowRow(spacing: 6) {
                 ForEach(choices, id: \.self) { id in
                     Button(name(id)) { picked.append(id) }
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .foregroundStyle(SL.ink)
                         .padding(.horizontal, 12)
                         .frame(minHeight: 36)

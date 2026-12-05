@@ -35,13 +35,32 @@ struct ProjectsListView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    intro
+            HeroPage { topInset in
+                TabHero(eyebrow: "THE SKILL BREAKDOWN",
+                        title: "See the move.\nUnderstand the motion.",
+                        subtitle: "Slow it down, find the key moments and explore the body from every angle.",
+                        art: .still("LessonThumb-first-touch-control"),
+                        appState: appState, topInset: topInset) {
+                    importPicker { Text(hasAccount && !cloud.projects.isEmpty ? "Import video" : "Import a video") }
+                        .buttonStyle(HeroPrimaryButtonStyle(symbol: "plus"))
+                    if hasAccount {
+                        Button(action: openCamera) {
+                            HStack(spacing: 8) {
+                                if requestingCamera { SLActivityIndicator(size: 14, color: .white) }
+                                Label(requestingCamera ? "Opening…" : "Record", systemImage: "video")
+                            }
+                        }
+                        .buttonStyle(.heroGlass)
+                        .disabled(!canImport)
+                        .accessibilityIdentifier("recordPrivateVideo")
+                    }
+                }
+            } content: {
+                VStack(alignment: .leading, spacing: 28) {
 
                     if let error = appState?.accountError {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(error).font(.callout)
+                            Text(error).font(.geist(.callout))
                             Button("Retry account connection") {
                                 Task { await appState?.connectAccount() }
                             }
@@ -65,7 +84,7 @@ struct ProjectsListView: View {
                     // says so; repeating it as an error adds nothing.
                     if !hasAccount, let error = viewModel.errorMessage, viewModel.health != nil {
                         Text(error)
-                            .font(.system(.footnote))
+                            .font(.geist(.footnote))
                             .foregroundStyle(SL.errorText)
                             .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -73,11 +92,11 @@ struct ProjectsListView: View {
                     }
 
                     if let sample = BundledSample.project {
-                        section("INCLUDED EXAMPLE") {
+                        section("Example") {
                             NavigationLink(value: sample.id) {
                                 ProjectCard(project: sample, number: 1, isSample: true)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressableCard)
                         }
                     }
 
@@ -90,18 +109,12 @@ struct ProjectsListView: View {
                     footer
                 }
                 .padding(.horizontal, 18)
-                .padding(.top, 8)
-                .padding(.bottom, 96)
             }
-            .background(SL.page)
-            .slScreen()
-            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: String.self) { projectId in
                 ProjectDetailView(projectId: projectId, projectNumber: number(for: projectId))
             }
             .navigationDestination(for: CloudProject.self) { CloudProjectStatusView(project: $0) }
             .refreshable { if hasAccount { await cloud.refresh() } else { await viewModel.refresh() } }
-            .toolbar { toolbar }
             .overlay { uploadOverlay }
             .sheet(isPresented: $showServerSettings) {
                 ServerSettingsView(suggestions: viewModel.health?.network?.urls ?? []) {
@@ -184,7 +197,7 @@ struct ProjectsListView: View {
     }
 
     private var legacyProjects: some View {
-        section("YOUR PROJECTS") {
+        section("Your videos") {
             if serverProjects.isEmpty, !viewModel.isLoading {
                 welcome
             }
@@ -202,7 +215,7 @@ struct ProjectsListView: View {
         return NavigationLink(value: project.id) {
             ProjectCard(project: project, number: number, isSample: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressableCard)
         .opacity(isDeleting ? 0.5 : 1)
         .disabled(isDeleting)
         .overlay(alignment: .topTrailing) { projectMenu(for: project, isDeleting: isDeleting) }
@@ -210,18 +223,18 @@ struct ProjectsListView: View {
     }
 
     private var privateProjects: some View {
-        section("YOUR PRIVATE PROJECTS") {
+        section("Your videos", count: cloud.projects.isEmpty ? nil : cloud.projects.count) {
             if let error = cloud.errorMessage {
-                Text(error).font(.callout).foregroundStyle(SL.errorText)
+                Text(error).font(.geist(.callout)).foregroundStyle(SL.errorText)
             }
             if ApplicationEnvironment.apiBaseURL == nil {
                 Text("Private uploads need the account API connection. The included example is available on this page.")
-                    .font(.callout).foregroundStyle(SL.muted)
+                    .font(.geist(.callout)).foregroundStyle(SL.muted)
             }
             if let connectedAt = cloud.connectedAt, cloud.errorMessage == nil {
                 Label("Account server connected · checked \(connectedAt, format: .dateTime.hour().minute())",
                       systemImage: "checkmark.circle.fill")
-                    .font(.footnote).foregroundStyle(SL.green)
+                    .font(.geist(.footnote)).foregroundStyle(SL.green)
                     .accessibilityIdentifier("accountServerStatus")
             }
             if cloud.isLoading && cloud.projects.isEmpty && cloud.drafts.isEmpty {
@@ -229,15 +242,15 @@ struct ProjectsListView: View {
             }
             if !cloud.isLoading && cloud.projects.isEmpty && cloud.drafts.isEmpty && cloud.errorMessage == nil {
                 Label("Your next attempt starts here", systemImage: "video.badge.plus")
-                    .font(.headline).foregroundStyle(SL.ink)
+                    .font(.geist(.headline)).foregroundStyle(SL.ink)
                 Text("Import or record a clip. Your videos are private until you choose to share them.")
-                    .font(.callout).foregroundStyle(SL.muted)
+                    .font(.geist(.callout)).foregroundStyle(SL.muted)
             }
             ForEach(cloud.drafts) { draft in
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(draft.title).font(.headline)
+                    Text(draft.title).font(.geist(.headline))
                     Text(draft.discarding ? "Removal waiting to complete" : "Saved on this device · upload unfinished")
-                        .font(.caption).foregroundStyle(SL.muted)
+                        .font(.geist(.caption)).foregroundStyle(SL.muted)
                     HStack(spacing: 10) {
                         Button(draft.discarding ? "Retry removal" : "Resume") { cloud.resume(draft) }
                             .buttonStyle(.slPrimary)
@@ -257,7 +270,7 @@ struct ProjectsListView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Eyebrow(text: "REMOVAL STATUS", color: SL.muted)
                     ForEach(cloud.deletions) { removal in
-                        Text(removal.statusText).font(.callout).foregroundStyle(SL.muted)
+                        Text(removal.statusText).font(.geist(.callout)).foregroundStyle(SL.muted)
                     }
                     Button("Check removal status") { Task { await cloud.refresh() } }
                         .buttonStyle(.slSecondary)
@@ -270,23 +283,6 @@ struct ProjectsListView: View {
                     .buttonStyle(.slSecondary)
                     .disabled(cloud.isBusy || cloud.isLoading)
             }
-            importPicker { Label(cloud.projects.isEmpty ? "Import a video" : "Import another video", systemImage: "photo.on.rectangle") }
-                .buttonStyle(.slPrimaryWide)
-            Button {
-                requestingCamera = true
-                Task {
-                    defer { requestingCamera = false }
-                    cameraError = await VideoRecordingPicker.permissionError()
-                    if cameraError == nil { showCamera = true }
-                }
-            } label: {
-                HStack {
-                    if requestingCamera { SLActivityIndicator() }
-                    Label(requestingCamera ? "Opening camera…" : "Record a video", systemImage: "video")
-                }.frame(maxWidth: .infinity)
-            }
-                .buttonStyle(.slSecondary)
-                .disabled(!canImport).accessibilityIdentifier("recordPrivateVideo")
         }
     }
 
@@ -297,50 +293,50 @@ struct ProjectsListView: View {
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text(project.title)
-                        .font(SL.display(.body))
+                        .font(.geist(.headline))
+                        .tracking(-0.2)
                         .foregroundStyle(SL.ink)
                         .lineLimit(2)
                         .padding(.trailing, 32)
 
                     if let metadata = privateMetadataLine(for: project) {
                         Text(metadata)
-                            .font(.caption.monospacedDigit())
+                            .font(.geistMono(.caption))
                             .foregroundStyle(SL.muted)
                             .lineLimit(1)
                     }
 
                     if let label = project.label, !label.isEmpty {
                         Text(label)
-                            .font(.caption)
+                            .font(.geist(.caption))
                             .foregroundStyle(SL.muted)
                             .lineLimit(1)
                     }
 
-                    if project.state == "preparing" {
-                        Text("Preparing your video…")
-                            .font(.caption)
-                            .foregroundStyle(SL.muted)
-                    } else if project.state == "rejected" {
-                        Text(project.statusText)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(SL.errorText)
-                    } else {
-                        StatusDot(text: privateStatusSummary(for: project),
-                                  ready: project.state == "ready")
+                    Group {
+                        if project.state == "preparing" {
+                            StatusChip(text: "Preparing", tone: .working)
+                        } else if project.state == "rejected" {
+                            StatusChip(text: project.statusText, tone: .problem)
+                        } else {
+                            StatusChip(text: privateStatusSummary(for: project),
+                                       tone: project.state == "ready" ? .ready : .neutral)
+                        }
                     }
+                    .padding(.top, 4)
                 }
 
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
+                    .font(.geist(.caption, weight: .semibold))
                     .foregroundStyle(SL.muted)
                     .accessibilityHidden(true)
             }
             .padding(12)
-            .slPanel(fill: SL.card, border: SL.cardBorder, radius: 12)
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .pageCard()
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressableCard)
         .overlay(alignment: .topTrailing) {
             Menu {
                 Button(role: .destructive) {
@@ -351,7 +347,7 @@ struct ProjectsListView: View {
                 .disabled(cloud.isBusy || cloud.isLoading)
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(.subheadline, weight: .semibold))
+                    .font(.geist(.subheadline, weight: .semibold))
                     .foregroundStyle(SL.muted)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
@@ -382,16 +378,16 @@ struct ProjectsListView: View {
                     .scaledToFill()
             } else {
                 Image(systemName: "film")
-                    .font(.title3)
+                    .font(.geist(.title3))
                     .foregroundStyle(SL.videoMuted)
             }
         }
-        .frame(width: 64, height: 84)
+        .frame(width: 72, height: 96)
         .clipped()
         .overlay(alignment: .bottomTrailing) {
             if project.state != "preparing" {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.geist(size: 9, weight: .semibold))
                     .foregroundStyle(SL.videoText)
                     .padding(4)
                     .background(Color.black.opacity(0.6), in: Circle())
@@ -399,7 +395,7 @@ struct ProjectsListView: View {
                     .accessibilityHidden(true)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func privateMetadataLine(for project: CloudProject) -> String? {
@@ -426,42 +422,31 @@ struct ProjectsListView: View {
 
     // MARK: - Sections
 
-    private var intro: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 8) {
-                Eyebrow(text: "THE SKILL BREAKDOWN", rule: true)
-                Text("/").font(.system(.caption2)).foregroundStyle(SL.muted)
-                Eyebrow(text: "FOOTBALL")
-            }
-            Text("See the move.\n\(Text("Understand the motion.").foregroundStyle(SL.headlineSoft))")
-                .font(SL.display(.largeTitle))
-                .tracking(-1.6)
-                .lineSpacing(2)
-                .foregroundStyle(SL.ink)
-            Text("Slow it down. Find the key moments.\nExplore the body position from every angle.")
-                .font(.system(.subheadline))
-                .lineSpacing(5)
-                .foregroundStyle(SL.muted)
+    private func section<Content: View>(_ title: String, count: Int? = nil, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PageSectionHeader(title: title, count: count)
+            content()
         }
-        .padding(.top, 12)
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Eyebrow(text: title, color: SL.muted)
-            content()
+    private func openCamera() {
+        requestingCamera = true
+        Task {
+            defer { requestingCamera = false }
+            cameraError = await VideoRecordingPicker.permissionError()
+            if cameraError == nil { showCamera = true }
         }
     }
 
     private var welcome: some View {
         VStack(spacing: 14) {
             Image(systemName: "film")
-                .font(.system(.largeTitle, weight: .light))
+                .font(.geist(.largeTitle, weight: .light))
             Text("Every skill starts with a moment.")
                 .font(SL.display(.title3))
                 .foregroundStyle(SL.presetActiveText)
             Text("Import a short skill video — up to 60 seconds — to select frames and build your breakdown.")
-                .font(.system(.footnote))
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.muted)
                 .multilineTextAlignment(.center)
             importPicker {
@@ -489,7 +474,7 @@ struct ProjectsListView: View {
                 Image(systemName: "plus")
                 Text("Import another video")
             }
-            .font(.system(.subheadline, weight: .semibold))
+            .font(.geist(.subheadline, weight: .semibold))
             .foregroundStyle(SL.green)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
@@ -525,7 +510,7 @@ struct ProjectsListView: View {
                     SLActivityIndicator()
                 } else {
                     Image(systemName: "ellipsis")
-                        .font(.system(.subheadline, weight: .semibold))
+                        .font(.geist(.subheadline, weight: .semibold))
                         .foregroundStyle(SL.muted)
                 }
             }
@@ -553,13 +538,13 @@ struct ProjectsListView: View {
     private var footer: some View {
         VStack(spacing: 6) {
             Text("FOOTYLEVELS")
-                .font(.system(.caption2, weight: .bold))
+                .font(.geist(.caption2, weight: .bold))
                 .tracking(2)
                 .foregroundStyle(SL.muted)
             Text("Watch closely. Move with intention.")
-                .font(.system(.caption2))
+                .font(.geist(.caption2))
             Text("POWERED BY META SAM 3D BODY")
-                .font(.system(.caption2))
+                .font(.geist(.caption2))
                 .tracking(0.8)
         }
         .foregroundStyle(SL.muted)
@@ -568,50 +553,23 @@ struct ProjectsListView: View {
         .overlay(alignment: .top) { Rectangle().fill(SL.line).frame(height: 1) }
     }
 
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            BrandMark(size: 20)
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            // "plus", not "square.and.arrow.up": the latter reads as Share on iOS.
-            importPicker {
-                Label("Import video", systemImage: "plus")
-            }
-        }
-        if !hasAccount {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showServerSettings = true
-                } label: {
-                    Label("Server", systemImage: "server.rack")
-                }
-            }
-        }
-        if hasAccount, let appState {
-            ToolbarItem(placement: .topBarTrailing) {
-                ProfileButton.toolbar(user: appState.currentUser)
-            }
-        }
-    }
-
     @ViewBuilder
     private var uploadOverlay: some View {
         if hasAccount, let phase = cloud.phase {
             VStack(spacing: 18) {
                 SLActivityIndicator(size: 28)
-                Text(phase).font(.headline).multilineTextAlignment(.center)
+                Text(phase).font(.geist(.headline)).multilineTextAlignment(.center)
                 if let progress = cloud.progress {
                     ProgressView(value: progress).tint(SL.tint)
-                    Text("\(Int(progress * 100))%").font(.subheadline.monospacedDigit())
+                    Text("\(Int(progress * 100))%").font(.geistMono(.subheadline))
                 }
                 if cloud.progress != nil {
                     Text("Your draft is saved. You can pause this upload and resume it later.")
-                        .font(.footnote).foregroundStyle(SL.muted).multilineTextAlignment(.center)
+                        .font(.geist(.footnote)).foregroundStyle(SL.muted).multilineTextAlignment(.center)
                     Button("Pause upload") { cloud.pause() }.buttonStyle(.slSecondary).accessibilityIdentifier("pausePrivateUpload")
                 } else {
                     Text("Please keep the app open while this step completes.")
-                        .font(.footnote).foregroundStyle(SL.muted).multilineTextAlignment(.center)
+                        .font(.geist(.footnote)).foregroundStyle(SL.muted).multilineTextAlignment(.center)
                 }
             }
             .padding(24).frame(maxWidth: 300).slPanel(fill: SL.header, radius: 20)
@@ -633,42 +591,30 @@ private struct ProjectCard: View {
         HStack(spacing: 14) {
             thumbnail
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Text(String(format: "%02d", number))
-                        .font(.system(.caption2, weight: .semibold))
-                        .foregroundStyle(SL.ink)
-                        .scaledFrame(width: 24, relativeTo: .caption2)
-                        .background(SL.iconTile, in: Circle())
-                    if isSample {
-                        Text("OFFLINE")
-                            .font(.system(.caption2, weight: .bold))
-                            .tracking(1)
-                            .foregroundStyle(SL.green)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background(SL.tick, in: RoundedRectangle(cornerRadius: 3))
-                    }
-                }
+            VStack(alignment: .leading, spacing: 5) {
                 Text(project.title)
-                    .font(SL.display(.body))
-                    .tracking(-0.5)
+                    .font(.geist(.headline))
+                    .tracking(-0.2)
                     .foregroundStyle(SL.ink)
                     .lineLimit(2)
-                Text(String(format: "%.1f SEC  ·  %d KEY FRAMES", project.video.duration, project.frames.count))
-                    .font(.system(.caption2, weight: .medium))
-                    .tracking(1)
+                Text(String(format: "%.1f s · %d key frames", project.video.duration, project.frames.count))
+                    .font(.geistMono(.caption, weight: .regular))
                     .foregroundStyle(SL.muted)
-                StatusDot(text: motionText, ready: project.motion?.isPlayable == true)
+                HStack(spacing: 6) {
+                    if isSample { StatusChip(text: "Offline", tone: .neutral) }
+                    StatusChip(text: motionText, tone: project.motion?.isPlayable == true ? .ready : .neutral)
+                }
+                .padding(.top, 4)
             }
             Spacer(minLength: 0)
-            Image(systemName: "arrow.right")
-                .font(.system(.footnote))
+            Image(systemName: "chevron.right")
+                .font(.geist(.caption, weight: .semibold))
                 .foregroundStyle(SL.muted)
+                .accessibilityHidden(true)
         }
         .padding(12)
-        .slPanel(fill: SL.card, border: SL.cardBorder, radius: 9)
-        .contentShape(RoundedRectangle(cornerRadius: 9))
+        .pageCard()
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private var thumbnail: some View {
@@ -685,14 +631,14 @@ private struct ProjectCard: View {
             }
         }
         .frame(width: 72, height: 96)
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private var motionText: String {
         guard let motion = project.motion else { return "Key frames only" }
         switch motion.status {
-        case "complete": return motion.groundAligned == true ? "3D motion · ground aligned" : "3D motion ready"
-        case "partial": return "3D motion · partial"
+        case "complete": return "3D ready"
+        case "partial": return "3D partial"
         case "queued", "running": return motion.stage ?? "Reconstructing"
         case "failed": return "Motion failed"
         default: return "Motion \(motion.status)"
@@ -714,7 +660,7 @@ private struct ServerStatusCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon)
-                .font(.system(.callout))
+                .font(.geist(.callout))
                 .foregroundStyle(health != nil ? SL.iconTileText : SL.noticeText)
                 .scaledFrame(width: 34, relativeTo: .callout)
                 .background(health != nil ? SL.iconTile : SL.noticeFill, in: RoundedRectangle(cornerRadius: 6))
@@ -725,18 +671,18 @@ private struct ServerStatusCard: View {
                     Spacer()
                     if let mode = health?.network?.mode {
                         Text(mode.uppercased())
-                            .font(.system(.caption2, weight: .semibold))
+                            .font(.geist(.caption2, weight: .semibold))
                             .tracking(1)
                             .foregroundStyle(SL.muted)
                     }
                 }
                 if isLoading {
                     Text("Connecting to \(address)…")
-                        .font(.system(.caption))
+                        .font(.geist(.caption))
                         .foregroundStyle(SL.muted)
                 } else if let health {
                     Text(address)
-                        .font(.system(.caption))
+                        .font(.geist(.caption))
                         .foregroundStyle(SL.muted)
                     HStack(spacing: 12) {
                         StatusDot(text: "Motion", ready: health.motion.ready)
@@ -748,11 +694,11 @@ private struct ServerStatusCard: View {
                     Text(offlineReason ?? (ServerSettings.baseURL == nil
                                            ? "Connect a FootyLevels server to import videos. The included example works offline."
                                            : "Can't reach \(address)."))
-                        .font(.system(.caption))
+                        .font(.geist(.caption))
                         .lineSpacing(2)
                         .foregroundStyle(SL.muted)
                     Text("Tap to set the server address.")
-                        .font(.system(.caption2, weight: .medium))
+                        .font(.geist(.caption2, weight: .medium))
                         .foregroundStyle(SL.green)
                 }
             }

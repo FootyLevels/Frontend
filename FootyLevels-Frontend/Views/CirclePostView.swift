@@ -73,10 +73,10 @@ struct CirclePostView: View {
 
     private var postHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("SHARED WITH \(circle.name.uppercased())", systemImage: "lock.shield").font(.caption.weight(.semibold)).foregroundStyle(SL.green)
+            Label("SHARED WITH \(circle.name.uppercased())", systemImage: "lock.shield").font(.geist(.caption, weight: .semibold)).foregroundStyle(SL.green)
             Text(model.post.projectTitle).font(SL.display(.title2))
-            Text("By \(model.post.authorName.isEmpty ? "a circle member" : model.post.authorName)").font(.callout).foregroundStyle(SL.muted)
-            if !model.post.note.isEmpty { Text(model.post.note).font(.callout) }
+            Text("By \(model.post.authorName.isEmpty ? "a circle member" : model.post.authorName)").font(.geist(.callout)).foregroundStyle(SL.muted)
+            if !model.post.note.isEmpty { Text(model.post.note).font(.geist(.callout)) }
         }
     }
 
@@ -118,7 +118,7 @@ struct CirclePostView: View {
                     case .ready: EmptyView()
                     }
                     if motion.isOutsideSegment {
-                        Text("Play the selected motion segment to see its 3D pose.").font(.callout).foregroundStyle(SL.ink)
+                        Text("Play the selected motion segment to see its 3D pose.").font(.geist(.callout)).foregroundStyle(SL.ink)
                             .padding(16).background(SL.panel, in: RoundedRectangle(cornerRadius: 10)).padding(16)
                     }
                 }
@@ -128,12 +128,12 @@ struct CirclePostView: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(SL.panelBorder))
                 if motion.missingPose && !motion.isOutsideSegment {
                     Label("Player not reconstructed in this frame", systemImage: "exclamationmark.circle")
-                        .font(.callout).foregroundStyle(SL.noticeText)
+                        .font(.geist(.callout)).foregroundStyle(SL.noticeText)
                 }
                 if motion.waitingForChunk {
                     HStack(spacing: 8) {
                         SLActivityIndicator(size: 16)
-                        Text("Loading this frame’s 3D data…").font(.callout).foregroundStyle(SL.muted)
+                        Text("Loading this frame’s 3D data…").font(.geist(.callout)).foregroundStyle(SL.muted)
                     }.accessibilityElement(children: .combine)
                 }
                 if let warning = motion.assetWarning { CommunityNotice(message: warning) }
@@ -160,10 +160,10 @@ struct CirclePostView: View {
             if let error = model.motionErrorMessage { CommunityNotice(message: error) }
             if let shared = model.post.motion {
                 Button("Jump to motion segment · \(CommunityValidation.timeLabel(shared.startTime))–\(CommunityValidation.timeLabel(shared.startTime + shared.duration))") { model.seekToMotion() }
-                    .font(.callout).disabled(model.playback == nil)
+                    .font(.geist(.callout)).disabled(model.playback == nil)
             }
             Text("The video controls also move the 3D model. Feedback timestamps always refer to the full video. Drag the model to orbit.")
-                .font(.footnote).foregroundStyle(SL.muted)
+                .font(.geist(.footnote)).foregroundStyle(SL.muted)
         }.padding(16).slPanel()
     }
 
@@ -172,7 +172,7 @@ struct CirclePostView: View {
             if let id = model.post.previousPostId {
                 NavigationLink {
                     PreviousCircleAttemptView(id: id, circle: circle, client: model.client, onShared: onShared)
-                } label: { Label("View previous attempt", systemImage: "arrow.uturn.backward") }.font(.callout)
+                } label: { Label("View previous attempt", systemImage: "arrow.uturn.backward") }.font(.geist(.callout))
             }
             if model.post.authorId == model.client.account.uid {
                 Button { showRetry = true } label: { Label("Share another attempt", systemImage: "arrow.triangle.2.circlepath") }.buttonStyle(.slSecondary).disabled(model.isWorking)
@@ -182,10 +182,10 @@ struct CirclePostView: View {
     private var commentComposer: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Help with the next attempt").font(.headline)
+                Text("Help with the next attempt").font(.geist(.headline))
                 Spacer()
                 Text("\(model.commentText.count)/500")
-                    .font(.caption.monospacedDigit())
+                    .font(.geistMono(.caption))
                     .foregroundStyle(model.commentText.count > 500 ? SL.errorText : SL.muted)
             }
             TextField("Add specific, encouraging feedback", text: $model.commentText, axis: .vertical)
@@ -206,11 +206,11 @@ struct CirclePostView: View {
                         .foregroundStyle(model.attachedTime != nil ? SL.green : SL.muted)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Attach current video time")
-                            .font(.subheadline.weight(.medium))
+                            .font(.geist(.subheadline, weight: .medium))
                             .foregroundStyle(SL.ink)
                         if let time = model.attachedTime {
                             Text("Timestamp: \(CommunityValidation.timeLabel(time))")
-                                .font(.caption.monospacedDigit())
+                                .font(.geistMono(.caption))
                                 .foregroundStyle(SL.presetActiveText)
                         }
                     }
@@ -237,7 +237,7 @@ struct CirclePostView: View {
     }
     private var comments: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Feedback").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("Feedback").font(.geist(.headline)).accessibilityAddTraits(.isHeader)
             if model.isLoadingComments { SLLoadingState(title: "Loading feedback…") }
             if model.comments.isEmpty && !model.isLoadingComments {
                 CommunityEmpty(title: "Start the conversation", text: "Share one specific, encouraging tip that could help the next attempt.", icon: "bubble.left.and.bubble.right")
@@ -249,11 +249,11 @@ struct CirclePostView: View {
     private func commentRow(_ comment: CircleComment) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(comment.authorName.isEmpty ? "Circle member" : comment.authorName).font(.callout.weight(.semibold))
+                Text(comment.authorName.isEmpty ? "Circle member" : comment.authorName).font(.geist(.callout, weight: .semibold))
                 Spacer()
                 if let time = comment.timestamp {
                     Button(CommunityValidation.timeLabel(time)) { model.seek(comment: comment) }
-                        .font(.caption.monospacedDigit()).disabled(model.playback == nil)
+                        .font(.geistMono(.caption)).disabled(model.playback == nil)
                         .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel("Jump to \(CommunityValidation.timeLabel(time))")
                 }
@@ -269,7 +269,7 @@ struct CirclePostView: View {
                     .disabled(model.isWorking)
                 }
             }
-            Text(comment.text).font(.callout)
+            Text(comment.text).font(.geist(.callout))
         }.padding(14).slPanel()
     }
 }

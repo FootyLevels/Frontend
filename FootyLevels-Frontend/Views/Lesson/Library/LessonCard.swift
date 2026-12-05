@@ -55,7 +55,7 @@ struct LevelBadge: View {
 struct ComingSoonTag: View {
     var body: some View {
         Text("Coming soon")
-            .font(.system(.caption2, weight: .semibold))
+            .font(.geist(.caption2, weight: .semibold))
             .foregroundStyle(SL.iconTileText)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -82,7 +82,7 @@ struct LessonCard: View {
                         if item.isComingSoon { ComingSoonTag().padding(8) }
                     }
                 Text(item.title)
-                    .font(.system(.callout, weight: .semibold))
+                    .font(.geist(.callout, weight: .semibold))
                     .foregroundStyle(SL.ink)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
@@ -106,7 +106,7 @@ struct LessonCard: View {
                             }
                         }
                     }
-                    .font(.system(.caption))
+                    .font(.geist(.caption))
                     .foregroundStyle(SL.muted)
                 }
             }
@@ -133,11 +133,11 @@ struct LessonRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 FlowRow(spacing: 8) {
                     Text(title)
-                        .font(.system(.callout, weight: .semibold))
+                        .font(.geist(.callout, weight: .semibold))
                         .foregroundStyle(SL.ink)
                     if isStartingLesson {
                         Text("Start here")
-                            .font(.system(.caption2, weight: .semibold))
+                            .font(.geist(.caption2, weight: .semibold))
                             .foregroundStyle(SL.onGreen)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -145,7 +145,7 @@ struct LessonRow: View {
                     }
                 }
                 Text(subtitle)
-                    .font(.system(.footnote))
+                    .font(.geist(.footnote))
                     .foregroundStyle(SL.muted)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
@@ -155,7 +155,7 @@ struct LessonRow: View {
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
-                .font(.system(.footnote, weight: .semibold))
+                .font(.geist(.footnote, weight: .semibold))
                 .foregroundStyle(SL.muted)
                 .accessibilityHidden(true)
         }
@@ -181,7 +181,7 @@ struct LessonThumbnail: View {
                     .scaledToFill()
             } else {
                 Image(systemName: "figure.soccer")
-                    .font(.system(.title3))
+                    .font(.geist(.title3))
                     .foregroundStyle(SL.iconTileText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(SL.iconTile)

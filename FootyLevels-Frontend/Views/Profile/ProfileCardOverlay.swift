@@ -113,11 +113,11 @@ struct ProfileCardOverlay: View {
 
             VStack(spacing: 4) {
                 Text(user?.shownName ?? "Your account")
-                    .font(.system(.title2, weight: .semibold))
+                    .font(.geist(.title2, weight: .semibold))
                     .tracking(-0.4)
                     .multilineTextAlignment(.center)
                 Text(stats.mostPractised.map { "Most practised: \($0)" } ?? "No reps logged yet")
-                    .font(.system(.subheadline))
+                    .font(.geist(.subheadline))
                     .foregroundStyle(SL.muted)
                     .multilineTextAlignment(.center)
             }
@@ -131,7 +131,7 @@ struct ProfileCardOverlay: View {
             // Local device progress stats
             VStack(alignment: .leading, spacing: 10) {
                 Label("On this device", systemImage: "iphone")
-                    .font(.system(.caption, weight: .semibold))
+                    .font(.geist(.caption, weight: .semibold))
                     .foregroundStyle(SL.muted)
                     .accessibilityAddTraits(.isHeader)
 
@@ -156,14 +156,14 @@ struct ProfileCardOverlay: View {
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "person.badge.shield.checkmark")
-                                .font(.system(.subheadline, weight: .semibold))
+                                .font(.geist(.subheadline, weight: .semibold))
                                 .foregroundStyle(SL.iconTileText)
                             Text("Account & Data")
-                                .font(.system(.subheadline, weight: .semibold))
+                                .font(.geist(.subheadline, weight: .semibold))
                                 .foregroundStyle(SL.ink)
                             Spacer(minLength: 8)
                             Image(systemName: "chevron.right")
-                                .font(.system(.caption, weight: .semibold))
+                                .font(.geist(.caption, weight: .semibold))
                                 .foregroundStyle(SL.muted)
                                 .accessibilityHidden(true)
                         }
@@ -192,7 +192,7 @@ struct ProfileCardOverlay: View {
     private var closeButton: some View {
         Button(action: close) {
             Image(systemName: "xmark")
-                .font(.system(.footnote, weight: .bold))
+                .font(.geist(.footnote, weight: .bold))
                 .foregroundStyle(SL.muted)
                 .scaledFrame(width: 32, relativeTo: .footnote)
                 .background(SL.card, in: Circle())
@@ -207,7 +207,7 @@ struct ProfileCardOverlay: View {
     private var signOutButton: some View {
         Button(role: .destructive, action: onLogOut) {
             Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                .font(.system(.subheadline, weight: .semibold))
+                .font(.geist(.subheadline, weight: .semibold))
                 .lineLimit(1)
                 .foregroundStyle(SL.errorText)
                 .padding(.horizontal, 18)
@@ -227,14 +227,14 @@ struct ProfileCardOverlay: View {
                     .frame(width: 18, height: 18)
             } else {
                 Image(systemName: "envelope.fill")
-                    .font(.system(.subheadline))
+                    .font(.geist(.subheadline))
                     .foregroundStyle(SL.muted)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(user?.signInMethod == .google ? "Google" : "Email")
-                    .font(.system(.subheadline, weight: .semibold))
+                    .font(.geist(.subheadline, weight: .semibold))
                 Text("account")
-                    .font(.system(.caption))
+                    .font(.geist(.caption))
                     .foregroundStyle(SL.muted)
             }
         }
@@ -248,10 +248,10 @@ struct ProfileCardOverlay: View {
     private func stat(_ value: Int, _ label: String, spoken: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(value)")
-                .font(.system(.title2, weight: .semibold).monospacedDigit())
+                .font(.geist(.title2, weight: .semibold).monospacedDigit())
                 .tracking(-0.4)
             Text(label)
-                .font(.system(.caption))
+                .font(.geist(.caption))
                 .foregroundStyle(SL.muted)
         }
         .lineLimit(1)
@@ -333,14 +333,14 @@ struct AccountDataSheet: View {
         Section {
             if !hasServer {
                 Text("Connect an account server to manage AI lesson consent.")
-                    .font(.callout)
+                    .font(.geist(.callout))
                     .foregroundStyle(SL.muted)
                     .listRowBackground(SL.card)
             } else if isLoadingConsent && !consentLoaded {
                 HStack(spacing: 12) {
                     SLActivityIndicator(size: 18)
                     Text("Checking AI lesson consent…")
-                        .font(.callout)
+                        .font(.geist(.callout))
                         .foregroundStyle(SL.muted)
                 }
                 .listRowBackground(SL.card)
@@ -369,7 +369,7 @@ struct AccountDataSheet: View {
                     Text(consentError)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.footnote)
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.errorText)
                 .listRowBackground(SL.errorFill)
             }
@@ -387,7 +387,7 @@ struct AccountDataSheet: View {
                 HStack(spacing: 12) {
                     SLActivityIndicator(size: 18, color: SL.errorText)
                     Text("Deleting account & data…")
-                        .font(.callout.weight(.semibold))
+                        .font(.geist(.callout, weight: .semibold))
                         .foregroundStyle(SL.errorText)
                 }
                 .listRowBackground(SL.errorFill)
@@ -397,7 +397,7 @@ struct AccountDataSheet: View {
                     confirmDeleteStep1 = true
                 } label: {
                     Label("Delete account & data", systemImage: "trash")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.geist(.subheadline, weight: .semibold))
                         .foregroundStyle(SL.errorText)
                 }
                 .disabled(!hasServer || isSavingConsent)
@@ -412,7 +412,7 @@ struct AccountDataSheet: View {
                     Text(deleteError)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.footnote)
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.errorText)
                 .listRowBackground(SL.errorFill)
             }

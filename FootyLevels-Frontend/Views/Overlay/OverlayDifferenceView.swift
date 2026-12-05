@@ -16,15 +16,20 @@ struct OverlayDifferenceView: View {
     /// Owned here rather than by the comparison screen, so switching tabs
     /// only pauses it; it's released when the screen is closed.
     @State private var comparison: ComparisonModel?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var hasAccount: Bool { appState?.isLoggedIn == .loggedIn }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    intro
-
+            HeroPage { topInset in
+                TabHero(eyebrow: "COMPARE YOUR MOVEMENT",
+                        title: "Two attempts.\nSee what changes.",
+                        subtitle: "Pick your attempt and a reference, then watch both bodies move together in 3D.",
+                        art: .pair("LessonThumb-over-fake", "LessonThumb-chop-and-spin"),
+                        appState: appState, topInset: topInset, height: 340) { EmptyView() }
+            } content: {
+                VStack(alignment: .leading, spacing: 16) {
                     if let error = viewModel.errorMessage ?? (hasAccount ? cloud.errorMessage : nil) {
                         Label {
                             Text(error)
@@ -32,24 +37,21 @@ struct OverlayDifferenceView: View {
                         } icon: {
                             Image(systemName: "exclamationmark.circle.fill")
                         }
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .foregroundStyle(SL.errorText)
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(SL.errorFill, in: RoundedRectangle(cornerRadius: 9))
+                        .background(SL.errorFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
 
-                    VStack(spacing: 12) {
-                        ForEach(OverlaySlot.allCases) { slot in
-                            let selection = viewModel.selection(in: slot)
-                            OverlaySlotCard(slot: slot,
-                                            selection: selection,
-                                            isStarting: viewModel.startingId != nil
-                                                && viewModel.startingId == selection?.id,
-                                            canBuild: viewModel.canBuildMotion(in: slot),
-                                            onChoose: { picking = slot },
-                                            onBuild: { Task { await viewModel.buildMotion(for: slot) } })
-                        }
+                    PageSectionHeader(title: "Your two videos")
+
+                    // Side by side, like the two bodies in the scene; stacked at accessibility text sizes.
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(spacing: 12) { slotTiles }
+                    } else {
+                        HStack(alignment: .top, spacing: 12) { slotTiles }
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -60,27 +62,13 @@ struct OverlayDifferenceView: View {
                         .disabled(!viewModel.canCompare)
 
                         Text(comparisonGuidance)
-                            .font(.system(.footnote))
-                            .lineSpacing(3)
-                            .foregroundStyle(SL.panelToplineText)
+                            .font(.geist(.footnote))
+                            .foregroundStyle(SL.muted)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .padding(.top, 4)
                 }
                 .padding(.horizontal, 18)
-                .padding(.top, 8)
-                .padding(.bottom, 96)
-            }
-            .background(SL.page)
-            .slScreen()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    BrandMark(size: 20)
-                }
-                if hasAccount, let appState {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        ProfileButton.toolbar(user: appState.currentUser)
-                    }
-                }
             }
             .navigationDestination(isPresented: isComparing) {
                 if let comparison {
@@ -142,18 +130,18 @@ struct OverlayDifferenceView: View {
         if hasAccount, let phase = cloud.phase {
             VStack(spacing: 18) {
                 SLActivityIndicator(size: 28)
-                Text(phase).font(.headline).multilineTextAlignment(.center)
+                Text(phase).font(.geist(.headline)).multilineTextAlignment(.center)
                 if let progress = cloud.progress {
                     ProgressView(value: progress).tint(SL.tint)
-                    Text("\(Int(progress * 100))%").font(.subheadline.monospacedDigit())
+                    Text("\(Int(progress * 100))%").font(.geistMono(.subheadline))
                 }
                 if cloud.progress != nil {
                     Text("Your draft is saved. You can pause this upload and resume it later.")
-                        .font(.footnote).foregroundStyle(SL.muted).multilineTextAlignment(.center)
+                        .font(.geist(.footnote)).foregroundStyle(SL.muted).multilineTextAlignment(.center)
                     Button("Pause upload") { cloud.pause() }.buttonStyle(.slSecondary)
                 } else {
                     Text("Please keep the app open while this step completes.")
-                        .font(.footnote).foregroundStyle(SL.muted).multilineTextAlignment(.center)
+                        .font(.geist(.footnote)).foregroundStyle(SL.muted).multilineTextAlignment(.center)
                 }
             }
             .padding(24).frame(maxWidth: 300).slPanel(fill: SL.header, radius: 20)
@@ -163,19 +151,18 @@ struct OverlayDifferenceView: View {
         }
     }
 
-    private var intro: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Eyebrow(text: "COMPARE YOUR MOVEMENT", rule: true)
-            Text("Two attempts.\n\(Text("See what changes.").foregroundStyle(SL.headlineSoft))")
-                .font(SL.display(.largeTitle))
-                .tracking(-1.4)
-                .foregroundStyle(SL.ink)
-            Text("Choose your attempt and a reference. See their 3D movements together, then explore where they differ.")
-                .font(.system(.subheadline))
-                .lineSpacing(4)
-                .foregroundStyle(SL.panelToplineText)
+    @ViewBuilder
+    private var slotTiles: some View {
+        ForEach(OverlaySlot.allCases) { slot in
+            let selection = viewModel.selection(in: slot)
+            OverlaySlotCard(slot: slot,
+                            selection: selection,
+                            isStarting: viewModel.startingId != nil
+                                && viewModel.startingId == selection?.id,
+                            canBuild: viewModel.canBuildMotion(in: slot),
+                            onChoose: { picking = slot },
+                            onBuild: { Task { await viewModel.buildMotion(for: slot) } })
         }
-        .padding(.top, 12)
     }
 
     private var isComparing: Binding<Bool> {
@@ -230,7 +217,7 @@ struct OverlaySlotBadge: View {
 
     var body: some View {
         Text(slot.rawValue)
-            .font(.system(size: scaledSize * 0.43, weight: .bold))
+            .font(.geist(size: scaledSize * 0.43, weight: .bold))
             .foregroundStyle(slot == .first ? Color.white : SL.videoStage)
             .frame(width: scaledSize, height: scaledSize)
             .background(slot.color, in: Circle())
@@ -250,57 +237,67 @@ private struct OverlaySlotCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                OverlaySlotBadge(slot: slot)
-                VStack(alignment: .leading, spacing: 4) {
-                    Eyebrow(text: "\(slot.rawValue) · \(slot.role.uppercased())", color: SL.panelToplineText)
-                    Text(selection?.title ?? (slot == .first ? "Your attempt" : "Reference video"))
-                        .font(SL.display(.body))
-                        .tracking(-0.5)
-                        .foregroundStyle(SL.ink)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 8)
-                Button(selection == nil ? "Choose" : "Change", action: onChoose)
-                    .buttonStyle(.slSecondary)
-                    .accessibilityLabel(selection == nil ? "Choose video \(slot.rawValue)" : "Change video \(slot.rawValue)")
+            HStack(spacing: 8) {
+                OverlaySlotBadge(slot: slot, size: 26)
+                Text(slot.role.uppercased())
+                    .font(.geistMono(.caption2))
+                    .tracking(1.1)
+                    .foregroundStyle(SL.muted)
             }
+            Text(selection?.title ?? (slot == .first ? "Your attempt" : "Reference"))
+                .font(.geist(.title3, weight: .semibold))
+                .tracking(-0.4)
+                .foregroundStyle(SL.ink)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading)
 
-            if let selection {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .top, spacing: 8) {
-                        if isStarting || selection.isBusy {
-                            SLActivityIndicator(size: 16)
-                        } else {
-                            Image(systemName: selection.isPlayable ? "checkmark.circle.fill" : "circle.dashed")
-                                .foregroundStyle(selection.isPlayable ? SL.readyDot : SL.panelToplineText)
-                                .accessibilityHidden(true)
-                        }
-                        Text(isStarting ? "Starting 3D motion…" : selection.statusText)
-                            .font(.system(.footnote, weight: .medium))
-                            .foregroundStyle(selection.isFailed ? SL.errorText : SL.panelToplineText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if isStarting || selection.isBusy {
-                        Text("Your video stays selected while its 3D motion is prepared.")
-                            .font(.system(.caption))
-                            .foregroundStyle(SL.panelToplineText)
-                    } else if canBuild {
-                        Button(action: onBuild) {
-                            Label(selection.isFailed ? "Try 3D motion again" : "Build 3D motion", systemImage: "waveform.path.ecg")
-                        }
-                        .buttonStyle(.slPrimary)
-                    }
+            status
+
+            Spacer(minLength: 0)
+
+            if let selection, canBuild, !(isStarting || selection.isBusy) {
+                Button(action: onBuild) {
+                    Text(selection.isFailed ? "Try again" : "Build 3D").frame(maxWidth: .infinity)
                 }
-            } else {
-                Text("Choose a video from your library or import a new attempt.")
-                    .font(.system(.footnote))
-                    .foregroundStyle(SL.panelToplineText)
-                    .fixedSize(horizontal: false, vertical: true)
+                .buttonStyle(.slPrimary)
             }
+            Button(action: onChoose) {
+                Text(selection == nil ? "Choose" : "Change").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.slSecondary)
+            .accessibilityLabel(selection == nil ? "Choose video \(slot.rawValue)" : "Change video \(slot.rawValue)")
         }
         .padding(16)
-        .slPanel(fill: SL.card, border: SL.cardBorder, radius: 9)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(alignment: .top) {
+            // The slot's colour, the same as its body in the scene, washing down from the top.
+            LinearGradient(colors: [slot.color.opacity(0.16), .clear], startPoint: .top, endPoint: .center)
+        }
+        .pageCard()
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    @ViewBuilder private var status: some View {
+        if let selection {
+            HStack(alignment: .top, spacing: 6) {
+                if isStarting || selection.isBusy {
+                    SLActivityIndicator(size: 14)
+                } else {
+                    Image(systemName: selection.isPlayable ? "checkmark.circle.fill" : "circle.dashed")
+                        .foregroundStyle(selection.isPlayable ? SL.readyDot : SL.muted)
+                        .accessibilityHidden(true)
+                }
+                Text(isStarting ? "Starting 3D motion…" : selection.statusText)
+                    .font(.geist(.footnote, weight: .medium))
+                    .foregroundStyle(selection.isFailed ? SL.errorText : SL.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            Text(slot == .first ? "A clip of you." : "Who you're learning from, or an earlier you.")
+                .font(.geist(.footnote))
+                .foregroundStyle(SL.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -343,7 +340,7 @@ private struct OverlayVideoPicker: View {
                 Section {
                     PhotosPicker(selection: $pickedVideo, matching: .videos) {
                         Label("Import a new video", systemImage: "plus")
-                            .font(.system(.subheadline, weight: .semibold))
+                            .font(.geist(.subheadline, weight: .semibold))
                             .foregroundStyle(canImport ? SL.green : SL.muted)
                     }
                     .disabled(!canImport)
@@ -432,10 +429,10 @@ private struct OverlayVideoPicker: View {
             } else if cloudVideos.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("No private videos yet", systemImage: "video")
-                        .font(.system(.subheadline, weight: .semibold))
+                        .font(.geist(.subheadline, weight: .semibold))
                         .foregroundStyle(SL.ink)
                     Text(canImport ? "Import a clip above to choose your first attempt." : "Sign in and connect to your account server to import clips.")
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .foregroundStyle(SL.panelToplineText)
                 }
                 .padding(.vertical, 8)
@@ -479,10 +476,10 @@ private struct OverlayVideoPicker: View {
             } else if localVideos.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("No videos yet", systemImage: "video")
-                        .font(.system(.subheadline, weight: .semibold))
+                        .font(.geist(.subheadline, weight: .semibold))
                         .foregroundStyle(SL.ink)
                     Text(canImport ? "Import a clip above to choose your first attempt." : "Connect on the Videos tab to import your first clip.")
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .foregroundStyle(SL.panelToplineText)
                 }
                 .padding(.vertical, 8)
@@ -555,11 +552,11 @@ private struct OverlayCloudVideoRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(project.title)
-                    .font(.system(.subheadline, weight: .semibold))
+                    .font(.geist(.subheadline, weight: .semibold))
                     .foregroundStyle(SL.ink)
                     .lineLimit(2)
                 Text(subtitle)
-                    .font(.system(.caption2, weight: .medium))
+                    .font(.geist(.caption2, weight: .medium))
                     .tracking(1)
                     .foregroundStyle(SL.panelToplineText)
             }
@@ -569,7 +566,7 @@ private struct OverlayCloudVideoRow: View {
                     SLActivityIndicator(size: 12)
                 }
                 Text(badgeText)
-                    .font(.system(.caption2, weight: .semibold))
+                    .font(.geist(.caption2, weight: .semibold))
                     .foregroundStyle(badgeIsReady ? SL.presetActiveText : SL.muted)
             }
             .padding(.horizontal, 9)
@@ -587,12 +584,12 @@ private struct OverlayVideoRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(project.title)
-                    .font(.system(.subheadline, weight: .semibold))
+                    .font(.geist(.subheadline, weight: .semibold))
                     .foregroundStyle(SL.ink)
                     .lineLimit(2)
                 Text(String(format: "%.1f SEC", project.video.duration)
                      + (BundledSample.isSample(project.id) ? "  ·  INCLUDED EXAMPLE" : ""))
-                    .font(.system(.caption2, weight: .medium))
+                    .font(.geist(.caption2, weight: .medium))
                     .tracking(1)
                     .foregroundStyle(SL.panelToplineText)
             }
@@ -602,7 +599,7 @@ private struct OverlayVideoRow: View {
                     SLActivityIndicator(size: 12)
                 }
                 Text(project.motion?.isPlayable == true ? "3D ready" : (project.isBusy ? "Preparing" : "Needs 3D"))
-                    .font(.system(.caption2, weight: .semibold))
+                    .font(.geist(.caption2, weight: .semibold))
                     .foregroundStyle(SL.presetActiveText)
             }
             .padding(.horizontal, 9)

@@ -19,7 +19,7 @@ struct AuthSplashView: View {
             BrandMark(size: 40, onImage: true, drawn: drawn)
             if direction == .signingOut {
                 Text("See you next session")
-                    .font(.system(.subheadline))
+                    .font(.geist(.subheadline))
                     .foregroundStyle(.white.opacity(0.72))
                     .opacity(drawn ? 1 : 0)
                     .animation(.easeOut(duration: 0.3).delay(0.38), value: drawn)

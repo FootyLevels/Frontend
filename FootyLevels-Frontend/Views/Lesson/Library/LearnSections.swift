@@ -9,7 +9,7 @@ struct RolePicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Play as")
-                .font(.system(.footnote, weight: .semibold))
+                .font(.geist(.footnote, weight: .semibold))
                 .foregroundStyle(SL.muted)
             Picker("Play as", selection: Binding(get: { model.role }, set: { role in
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { model.select(role: role) }
@@ -22,7 +22,7 @@ struct RolePicker: View {
             .pickerStyle(.segmented)
             if let role = model.currentRole {
                 Text(role.blurb)
-                    .font(.system(.footnote))
+                    .font(.geist(.footnote))
                     .foregroundStyle(SL.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -40,18 +40,18 @@ struct LearnSectionHeader: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             if let symbol {
                 Image(systemName: symbol)
-                    .font(.system(.callout, weight: .semibold))
+                    .font(.geist(.callout, weight: .semibold))
                     .foregroundStyle(SL.tint)
                     .accessibilityHidden(true)
             }
             Text(title)
-                .font(.system(.title3, weight: .semibold))
+                .font(.geist(.title3, weight: .semibold))
                 .foregroundStyle(SL.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             if let note {
                 Text(note)
-                    .font(.system(.footnote))
+                    .font(.geist(.footnote))
                     .foregroundStyle(SL.muted)
             }
         }
@@ -100,7 +100,7 @@ struct EmptyShelfCard: View {
         layout {
             ComingSoonTag()
             Text(text)
-                .font(.system(.footnote))
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -123,17 +123,17 @@ struct EmptyRoleBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: role.symbol)
-                .font(.system(.title3, weight: .semibold))
+                .font(.geist(.title3, weight: .semibold))
                 .foregroundStyle(SL.iconTileText)
                 .scaledFrame(width: 44, relativeTo: .title3)
                 .background(SL.iconTile, in: RoundedRectangle(cornerRadius: 14))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Lessons for \(role.label) are on the way")
-                    .font(.system(.callout, weight: .semibold))
+                    .font(.geist(.callout, weight: .semibold))
                     .foregroundStyle(SL.ink)
                 Text(detailCopy)
-                    .font(.system(.footnote))
+                    .font(.geist(.footnote))
                     .foregroundStyle(SL.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -168,13 +168,13 @@ struct UpcomingMomentsTeaser: View {
             HStack(spacing: 8) {
                 ComingSoonTag()
                 Text(heading)
-                    .font(.system(.footnote, weight: .semibold))
+                    .font(.geist(.footnote, weight: .semibold))
                     .foregroundStyle(SL.ink)
             }
             FlowRow(spacing: 8) {
                 ForEach(moments) { moment in
                     Label(moment.label, systemImage: moment.symbol)
-                        .font(.system(.caption, weight: .medium))
+                        .font(.geist(.caption, weight: .medium))
                         .foregroundStyle(SL.muted)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -214,7 +214,7 @@ struct AllLessonsSection: View {
                     }
                 } label: {
                     Label("Sort: \(model.sort.label)", systemImage: "arrow.up.arrow.down")
-                        .font(.system(.footnote, weight: .semibold))
+                        .font(.geist(.footnote, weight: .semibold))
                         .foregroundStyle(SL.link)
                         .minimumTapArea()
                 }

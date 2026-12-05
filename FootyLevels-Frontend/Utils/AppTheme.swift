@@ -405,6 +405,6 @@ func colorSwatch(_ name: String, _ color: Color) -> some View {
             .fill(color)
             .frame(width: 60, height: 60)
         Text(name)
-            .font(.caption2)
+            .font(.geist(.caption2))
     }
 }

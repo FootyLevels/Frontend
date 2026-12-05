@@ -23,7 +23,7 @@ struct LessonFilterBar: View {
                     .minimumTapArea()
                 }
             }
-            .font(.system(.callout))
+            .font(.geist(.callout))
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
             .background(SL.card, in: Capsule())
@@ -35,9 +35,9 @@ struct LessonFilterBar: View {
                         Button { openFacet = facet } label: {
                             HStack(spacing: 4) {
                                 Text(chosen > 0 ? "\(facet.label) · \(chosen)" : facet.label)
-                                Image(systemName: "chevron.down").font(.system(.caption2, weight: .bold))
+                                Image(systemName: "chevron.down").font(.geist(.caption2, weight: .bold))
                             }
-                            .font(.system(.footnote, weight: .semibold))
+                            .font(.geist(.footnote, weight: .semibold))
                             .foregroundStyle(chosen > 0 ? SL.onGreen : SL.ink)
                             .padding(.horizontal, 12)
                             .frame(minHeight: 36)
@@ -60,9 +60,9 @@ struct LessonFilterBar: View {
                         Button { model.filters.toggle(chip.facet, chip.value) } label: {
                             HStack(spacing: 4) {
                                 Text(chip.label)
-                                Image(systemName: "xmark").font(.system(.caption2, weight: .bold))
+                                Image(systemName: "xmark").font(.geist(.caption2, weight: .bold))
                             }
-                            .font(.system(.caption, weight: .semibold))
+                            .font(.geist(.caption, weight: .semibold))
                             .foregroundStyle(SL.presetActiveText)
                             .padding(.horizontal, 10)
                             .frame(minHeight: 30)
@@ -72,7 +72,7 @@ struct LessonFilterBar: View {
                         .accessibilityLabel("Remove \(chip.label)")
                     }
                     Button("Clear all") { model.clearFilters() }
-                        .font(.system(.caption, weight: .semibold))
+                        .font(.geist(.caption, weight: .semibold))
                         .foregroundStyle(SL.link)
                         .frame(minHeight: 30)
                 }

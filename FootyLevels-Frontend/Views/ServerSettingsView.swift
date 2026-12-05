@@ -34,7 +34,7 @@ struct ServerSettingsView: View {
                             .onChange(of: address) { _, _ in result = nil }
                             .slField()
                         Text(instructions)
-                            .font(.footnote)
+                            .font(.geist(.footnote))
                             .foregroundStyle(SL.muted)
                     }
                     .padding(16)
@@ -50,13 +50,13 @@ struct ServerSettingsView: View {
                                 } label: {
                                     HStack {
                                         Text(url)
-                                            .font(.subheadline.monospaced())
+                                            .font(.geistMono(.subheadline))
                                             .foregroundStyle(SL.ink)
                                             .lineLimit(1)
                                             .truncationMode(.middle)
                                         Spacer()
                                         Image(systemName: "arrow.up.left")
-                                            .font(.caption.weight(.semibold))
+                                            .font(.geist(.caption, weight: .semibold))
                                             .foregroundStyle(SL.muted)
                                     }
                                     .padding(12)
@@ -131,18 +131,18 @@ struct ServerSettingsView: View {
         case .success(let health):
             VStack(alignment: .leading, spacing: 4) {
                 Label("Connected", systemImage: "checkmark.circle.fill")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.geist(.subheadline, weight: .semibold))
                     .foregroundStyle(SL.good)
                 if let network = health.network {
                     Text("Network mode: \(network.mode)")
-                        .font(.caption)
+                        .font(.geist(.caption))
                         .foregroundStyle(SL.muted)
                 }
             }
         case .failure(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(SL.errorText)
-                .font(.subheadline)
+                .font(.geist(.subheadline))
         }
     }
 

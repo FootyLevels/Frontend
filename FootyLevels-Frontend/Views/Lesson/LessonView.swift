@@ -58,7 +58,7 @@ private struct LessonScreen: View {
                 case .test: TestSection(model: model)
                 }
                 Text("Built from one tutorial clip and its 3D reconstruction. Measurements are estimates from a single camera; nothing here rates the player.")
-                    .font(.system(.caption2))
+                    .font(.geist(.caption2))
                     .foregroundStyle(SL.muted)
             }
             .padding(.horizontal, 16)
@@ -81,11 +81,11 @@ private struct LessonScreen: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("The over \(Text("fake").foregroundStyle(Color(uiColor: SL.overlaySecond)))")
-                .font(.system(.largeTitle))
+                .font(.geist(.largeTitle))
                 .tracking(-0.6)
                 .foregroundStyle(SL.ink)
             Text("Shape one way, step across the ball, then take it the other way.")
-                .font(.system(.subheadline))
+                .font(.geist(.subheadline))
                 .foregroundStyle(SL.muted)
         }
         .padding(.top, 8)
@@ -141,7 +141,7 @@ private struct LessonInfoBar: View {
                 Spacer()
                 Text(model.mirror ? "Front foot ▶" : "Step foot ▶")
             }
-            .font(.system(.caption2, weight: .medium))
+            .font(.geist(.caption2, weight: .medium))
             .foregroundStyle(SL.muted)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -173,7 +173,7 @@ private struct LessonInfoBar: View {
                 .frame(width: 9, height: 9)
             Text(text)
         }
-        .font(.system(.caption, weight: .medium))
+        .font(.geist(.caption, weight: .medium))
         .foregroundStyle(on ? color : SL.muted)
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
@@ -183,7 +183,7 @@ private struct LessonInfoBar: View {
 
     private func reading(_ label: String, _ value: String) -> some View {
         Text("\(Text("\(label) ").foregroundStyle(SL.muted))\(Text(value).foregroundStyle(SL.ink).fontWeight(.semibold))")
-            .font(.system(.caption).monospacedDigit())
+            .font(.geist(.caption).monospacedDigit())
     }
 
     private func focusRing(_ on: Bool) -> some View {
@@ -206,7 +206,7 @@ private struct LessonTimeline: View {
             ZStack(alignment: .topLeading) {
                 ForEach(model.lesson.shots, id: \.id) { shot in
                     Text(shot.id == 0 ? "FULL-SPEED DEMO" : "SLOW TUTORIAL")
-                        .font(.system(.caption2, weight: .medium))
+                        .font(.geist(.caption2, weight: .medium))
                         .tracking(0.8)
                         .foregroundStyle(SL.muted)
                         .lineLimit(1)

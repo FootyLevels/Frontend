@@ -135,7 +135,7 @@ private struct CornerChrome: View {
             .stroke(Color.white.opacity(0.4))
             .overlay(alignment: .bottomLeading) {
                 Text(tag)
-                    .font(.system(.caption2, weight: .bold))
+                    .font(.geist(.caption2, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .padding(.horizontal, 8)

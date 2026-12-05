@@ -37,7 +37,7 @@ struct EmailSignUpView: View {
 
                 // --- Name Input ---
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Full Name").font(.headline).foregroundStyle(SL.ink)
+                    Text("Full Name").font(.geist(.headline)).foregroundStyle(SL.ink)
                     TextField("Your name", text: $signUpVM.name)
                         .textContentType(.name)
                         .textInputAutocapitalization(.words)
@@ -50,7 +50,7 @@ struct EmailSignUpView: View {
 
                 // --- Email Input ---
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Email Address").font(.headline).foregroundStyle(SL.ink)
+                    Text("Email Address").font(.geist(.headline)).foregroundStyle(SL.ink)
                     TextField("you@example.com", text: $signUpVM.email)
                         .keyboardType(.emailAddress)
                         .textContentType(.emailAddress)
@@ -66,7 +66,7 @@ struct EmailSignUpView: View {
                 // --- Password Input ---
                 // .newPassword lets iOS suggest a strong password and save it.
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Password").font(.headline).foregroundStyle(SL.ink)
+                    Text("Password").font(.geist(.headline)).foregroundStyle(SL.ink)
                     SecureField("Create a password", text: $signUpVM.password)
                         .textContentType(.newPassword)
                         .focused($focus, equals: .password)
@@ -78,7 +78,7 @@ struct EmailSignUpView: View {
 
                 // --- Confirm Password Input ---
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Confirm Password").font(.headline).foregroundStyle(SL.ink)
+                    Text("Confirm Password").font(.geist(.headline)).foregroundStyle(SL.ink)
                     SecureField("Re-enter password", text: $confirmPassword)
                         .textContentType(.newPassword)
                         .focused($focus, equals: .confirm)
@@ -91,12 +91,12 @@ struct EmailSignUpView: View {
                     if !confirmPassword.isEmpty && !passwordsMatch {
                         Text("Passwords do not match.")
                             .foregroundStyle(SL.errorText)
-                            .font(.callout)
+                            .font(.geist(.callout))
                     }
                 }
 
                 if let error = signUpVM.errorMessage {
-                    Text(error).foregroundStyle(SL.errorText).font(.callout)
+                    Text(error).foregroundStyle(SL.errorText).font(.geist(.callout))
                 }
 
                 // --- Sign Up Button ---

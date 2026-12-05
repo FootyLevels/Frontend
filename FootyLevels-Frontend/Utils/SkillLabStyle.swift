@@ -120,8 +120,8 @@ enum SL {
     // smaller headings are semibold, never heavier.
     static func display(_ style: Font.TextStyle) -> Font {
         switch style {
-        case .largeTitle, .title: .system(style)
-        default: .system(style, weight: .semibold)
+        case .largeTitle, .title: .geist(style)
+        default: .geist(style, weight: .semibold)
         }
     }
 }
@@ -172,7 +172,7 @@ struct BrandMark: View {
             .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.36, d: 1, tx: size * 0.18, ty: 0))
 
             // The wordmark is a logo, so it keeps its drawn size instead of scaling with text.
-            Text("\(Text("Footy").font(.system(size: size, weight: .heavy)))\(Text("Levels").font(.system(size: size, weight: .medium)))")
+            Text("\(Text("Footy").font(.geist(size: size, weight: .heavy)))\(Text("Levels").font(.geist(size: size, weight: .medium)))")
                 .tracking(-size * 0.05)
                 .foregroundStyle(onImage ? .white : SL.ink)
                 .opacity(drawn ? 1 : 0)
@@ -216,8 +216,8 @@ struct Eyebrow: View {
                 Rectangle().fill(SL.accentLine).frame(width: 21, height: 2)
             }
             Text(text)
-                .font(.system(.caption2, weight: .bold))
-                .tracking(1.6)
+                .font(.geistMono(.caption2))
+                .tracking(1.2)
                 .foregroundStyle(color)
         }
     }
@@ -233,7 +233,7 @@ struct PanelTopline<Trailing: View>: View {
     var body: some View {
         HStack {
             Label(title, systemImage: icon)
-                .font(.system(.caption2, weight: .semibold))
+                .font(.geist(.caption2, weight: .semibold))
                 .tracking(1.3)
             Spacer()
             trailing
@@ -254,7 +254,7 @@ struct StatusDot: View {
     var body: some View {
         HStack(spacing: 6) {
             Circle().fill(ready ? SL.readyDot : SL.idleDot).frame(width: 6, height: 6)
-            Text(text).font(.system(.caption2))
+            Text(text).font(.geist(.caption2))
         }
         .foregroundStyle(SL.muted)
     }
@@ -269,7 +269,7 @@ struct SLPrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.semibold))
+            .font(.geist(.subheadline, weight: .semibold))
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
             .frame(maxWidth: fullWidth ? .infinity : nil)
@@ -288,7 +288,7 @@ struct SLSecondaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.semibold))
+            .font(.geist(.subheadline, weight: .semibold))
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .frame(minHeight: 44)

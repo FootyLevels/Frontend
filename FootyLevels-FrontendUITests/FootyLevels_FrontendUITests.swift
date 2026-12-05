@@ -13,7 +13,7 @@ final class FootyLevels_FrontendUITests: XCTestCase {
         app.launchArguments = []
         app.launch()
         app.tabBars.buttons["Videos"].tap()
-        XCTAssertTrue(app.staticTexts["INCLUDED EXAMPLE"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Example"].waitForExistence(timeout: 10))
         app.staticTexts["The over fake"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Included example").firstMatch.waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["Welcome to FootyLevels"].exists)

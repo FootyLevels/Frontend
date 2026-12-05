@@ -22,7 +22,7 @@ struct ComparisonView: View {
                 }
                 ComparisonControls(model: model)
                 Text("The comparison shows where two movements differ. It doesn't score or rank either one.")
-                    .font(.system(.caption2))
+                    .font(.geist(.caption2))
                     .foregroundStyle(SL.muted)
             }
             .padding(.horizontal, 16)
@@ -53,7 +53,7 @@ struct ComparisonView: View {
             HStack(spacing: 6) {
                 OverlaySlotBadge(slot: slot, size: 18)
                 Text(title)
-                    .font(.system(.caption2, weight: .semibold))
+                    .font(.geist(.caption2, weight: .semibold))
                     .foregroundStyle(SL.videoText)
                     .lineLimit(1)
             }
@@ -132,7 +132,7 @@ private struct ComparisonLayoutSwitch: View {
                     Task { await model.setLayout(layout) }
                 } label: {
                     Text(layout.rawValue)
-                        .font(.system(.footnote, weight: selected ? .semibold : .regular))
+                        .font(.geist(.footnote, weight: selected ? .semibold : .regular))
                         .foregroundStyle(selected ? SL.onGreen : SL.modeText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
@@ -171,7 +171,7 @@ private struct SideStage: View {
             VStack(alignment: .leading, spacing: 4) {
                 if missing, model.state == .ready {
                     Text("No pose in this frame")
-                        .font(.system(.caption2))
+                        .font(.geist(.caption2))
                         .foregroundStyle(SL.noticeText)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 4)
@@ -180,7 +180,7 @@ private struct SideStage: View {
                 HStack(spacing: 5) {
                     OverlaySlotBadge(slot: slot, size: 18)
                     Text(slot.role)
-                        .font(.system(.caption2, weight: .semibold))
+                        .font(.geist(.caption2, weight: .semibold))
                         .lineLimit(1)
                 }
                 .foregroundStyle(SL.ink)
@@ -213,7 +213,7 @@ private struct OverlayTransport: View {
                     playback.togglePlayback()
                 } label: {
                     Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(.title3))
+                        .font(.geist(.title3))
                         .foregroundStyle(SL.videoText)
                         .scaledFrame(width: 28, relativeTo: .title3)
                         .minimumTapArea()
@@ -221,7 +221,7 @@ private struct OverlayTransport: View {
                 .accessibilityLabel(playback.isPlaying ? "Pause both videos" : "Play both videos")
 
                 Text("\(String(format: "%.2f", playback.currentTime))\(Text(String(format: "  / %.2f", playback.duration)).foregroundStyle(SL.videoMuted))")
-                    .font(.system(.caption).monospacedDigit())
+                    .font(.geist(.caption).monospacedDigit())
                     .foregroundStyle(SL.videoText)
 
                 Spacer()
@@ -235,9 +235,9 @@ private struct OverlayTransport: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text("\(playback.speed.formatted())× speed")
-                        Image(systemName: "chevron.down").font(.system(.caption2, weight: .bold)).imageScale(.small)
+                        Image(systemName: "chevron.down").font(.geist(.caption2, weight: .bold)).imageScale(.small)
                     }
-                    .font(.system(.caption2))
+                    .font(.geist(.caption2))
                     .foregroundStyle(SL.videoText)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
@@ -344,7 +344,7 @@ private struct OverlayStageOverlays: View {
                     }
                 }
             }
-            .font(.system(.caption2))
+            .font(.geist(.caption2))
             .foregroundStyle(SL.ink)
             .padding(9)
             .background(SL.toolbar.opacity(0.92), in: RoundedRectangle(cornerRadius: 5))
@@ -355,7 +355,7 @@ private struct OverlayStageOverlays: View {
         .overlay(alignment: .bottomLeading) {
             if model.state == .ready {
                 Text(String(format: "A FRAME %03d", model.currentFrame))
-                    .font(.system(.caption2, weight: .medium).monospacedDigit())
+                    .font(.geist(.caption2, weight: .medium).monospacedDigit())
                     .tracking(1)
                     .foregroundStyle(SL.muted)
                     .padding(14)
@@ -425,7 +425,7 @@ private struct ComparisonControls: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .toggleStyle(CheckToggleStyle())
-            .font(.system(.caption))
+            .font(.geist(.caption))
             .foregroundStyle(SL.muted)
         }
         .tint(SL.tint)
@@ -451,11 +451,11 @@ private struct ComparisonControls: View {
     private func row(title: String, value: String) -> some View {
         HStack {
             Text(title)
-                .font(.system(.footnote, weight: .semibold))
+                .font(.geist(.footnote, weight: .semibold))
                 .foregroundStyle(SL.ink)
             Spacer()
             Text(value)
-                .font(.system(.caption).monospacedDigit())
+                .font(.geist(.caption).monospacedDigit())
                 .foregroundStyle(SL.muted)
         }
     }
@@ -463,7 +463,7 @@ private struct ComparisonControls: View {
     private func nudge(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(.caption, weight: .semibold))
+                .font(.geist(.caption, weight: .semibold))
                 .scaledFrame(width: 32, relativeTo: .caption)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(SL.controlBorder))
                 .minimumTapArea()

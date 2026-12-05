@@ -9,26 +9,26 @@ struct CommunityView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    introduction
-                    if hasAccount { signedInContent }
-                    else { signInMessage }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 20)
-                .padding(.bottom, 96)
-            }
-            .background(SL.page).slScreen()
-            .navigationTitle("Community")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) { BrandMark(size: 20) }
-                if hasAccount, let appState {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        ProfileButton.toolbar(user: appState.currentUser)
+            HeroPage { topInset in
+                TabHero(eyebrow: "TRAIN TOGETHER",
+                        title: "Your people.\nYour next attempt.",
+                        subtitle: "Share an attempt with a private circle and get feedback pinned to the exact moment.",
+                        art: .still("LessonThumb-jockey-inside"),
+                        appState: appState, topInset: topInset) {
+                    if hasAccount {
+                        Button("Create circle") { form = .create }
+                            .buttonStyle(HeroPrimaryButtonStyle(symbol: "plus"))
+                        Button { form = .join } label: { Label("Join with code", systemImage: "person.badge.plus") }
+                            .buttonStyle(.heroGlass)
                     }
                 }
+                .disabled(hasAccount && (model.client == nil || model.isWorking))
+                .accessibilityIdentifier("community-introduction")
+            } content: {
+                VStack(alignment: .leading, spacing: 16) {
+                    if hasAccount { signedInContent } else { signInMessage }
+                }
+                .padding(.horizontal, 18)
             }
             .refreshable { if hasAccount { await model.refresh() } }
             .task(id: scenePhase) { if hasAccount && scenePhase == .active { await model.watch() } }
@@ -38,69 +38,109 @@ struct CommunityView: View {
         }.tint(SL.tint)
     }
 
-    private var introduction: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Eyebrow(text: "TRAIN TOGETHER", rule: true)
-            Text("Your people.\nYour next attempt.").font(SL.display(.title)).tracking(-0.6)
-            Text("Create a private training circle, share an attempt, and help each other improve with feedback at the right moment.")
-                .font(.callout).foregroundStyle(SL.muted)
-        }.accessibilityIdentifier("community-introduction")
-    }
-
     private var signInMessage: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Sign in to train together", systemImage: "person.crop.circle.badge.checkmark").font(.headline)
-            Text("Training circles belong to your account. Sign in from the app's account screen to create or join a circle. The local example stays on this device and can't be shared.")
-                .font(.callout).foregroundStyle(SL.muted)
-        }.padding(18).slPanel().accessibilityIdentifier("community-sign-in-required")
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: "person.crop.circle.badge.checkmark")
+                .font(.geist(.title2)).foregroundStyle(SL.tint).accessibilityHidden(true)
+            Text("Sign in to train together").font(.geist(.headline)).foregroundStyle(SL.ink)
+            Text("Training circles belong to your account. Sign in from the account screen to create or join one. The included example stays on this device.")
+                .font(.geist(.subheadline)).foregroundStyle(SL.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading).pageCard()
+        .accessibilityIdentifier("community-sign-in-required")
     }
 
     private var signedInContent: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                Button { form = .create } label: { Label("Create circle", systemImage: "plus") }.buttonStyle(.slPrimary)
-                Button { form = .join } label: { Label("Join", systemImage: "person.badge.plus") }.buttonStyle(.slSecondary)
-            }.disabled(model.client == nil || model.isWorking)
+        VStack(alignment: .leading, spacing: 14) {
+            PageSectionHeader(title: "Your circles", count: model.circles.isEmpty ? nil : model.circles.count) {
+                if model.isLoading && !model.circles.isEmpty { SLActivityIndicator(size: 14) }
+            }
             if let error = model.errorMessage { CommunityNotice(message: error) }
             if model.isLoading && model.circles.isEmpty {
                 SLLoadingState(title: "Loading your circles…", detail: "Checking the private groups linked to your account.")
             }
             if !model.isLoading && model.circles.isEmpty && model.errorMessage == nil {
-                CommunityEmpty(title: "Start with your training partners", text: "Create a circle for friends or teammates, or enter an invite code from someone you know.", icon: "person.3")
+                CommunityEmpty(title: "Start with your training partners",
+                               text: "Create a circle for friends or teammates, or join one with an invite code.",
+                               icon: "person.3")
             }
             if let client = model.client {
                 ForEach(model.circles) { circle in
                     NavigationLink {
                         CircleDetailView(circle: circle, client: client)
-                    } label: { CircleCard(circle: circle) }.buttonStyle(.plain)
+                    } label: { CircleCard(circle: circle) }
+                        .buttonStyle(.pressableCard)
                 }
             }
-            Button { Task { await model.refresh() } } label: {
-                HStack(spacing: 8) {
-                    if model.isLoading { SLActivityIndicator(size: 16) }
-                    Label(model.isLoading ? "Refreshing circles…" : "Refresh circles", systemImage: "arrow.clockwise")
-                }
-            }.font(.callout.weight(.semibold)).disabled(model.isLoading || model.isWorking || model.client == nil)
-            Text("Only circle members can view shared attempts. Your other videos stay private.")
-                .font(.footnote).foregroundStyle(SL.muted)
+            Label("Only members see what's shared. Everything else stays private.", systemImage: "lock")
+                .font(.geist(.footnote)).foregroundStyle(SL.muted)
+                .padding(.top, 4)
         }
     }
 }
 
 private struct CircleCard: View {
     let circle: TrainingCircle
+
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "person.3.fill").font(.title3).foregroundStyle(SL.green).frame(width: 44, height: 44).background(SL.iconTile, in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 5) {
-                Text(circle.name).font(.headline).foregroundStyle(SL.ink)
-                Text("\(circle.memberCount) \(circle.memberCount == 1 ? "member" : "members") · Private circle").font(.caption).foregroundStyle(SL.muted)
-                if !circle.description.isEmpty { Text(circle.description).font(.callout).foregroundStyle(SL.muted).lineLimit(2) }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(circle.name)
+                        .font(.geist(.title3, weight: .semibold)).tracking(-0.3)
+                        .foregroundStyle(SL.ink)
+                    if !circle.description.isEmpty {
+                        Text(circle.description).font(.geist(.subheadline)).foregroundStyle(SL.muted).lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "arrow.up.right")
+                    .font(.geist(.footnote, weight: .bold))
+                    .foregroundStyle(SL.onGreen)
+                    .scaledFrame(width: 30, relativeTo: .footnote)
+                    .background(SL.tint, in: Circle())
+                    .accessibilityHidden(true)
             }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(SL.green).accessibilityHidden(true)
-        }.padding(16).slPanel()
-            .accessibilityElement(children: .combine)
+            HStack(spacing: 10) {
+                MemberStack(members: circle.members)
+                Text("\(circle.memberCount) \(circle.memberCount == 1 ? "member" : "members")")
+                    .font(.geist(.caption)).foregroundStyle(SL.muted)
+                Spacer(minLength: 0)
+                StatusChip(text: "Private", tone: .neutral)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pageCard()
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Up to four overlapping initials, so a circle reads as people at a glance.
+private struct MemberStack: View {
+    let members: [TrainingCircle.Member]
+
+    var body: some View {
+        HStack(spacing: -8) {
+            ForEach(Array(members.prefix(4).enumerated()), id: \.element.id) { index, member in
+                Text(initials(member.displayName))
+                    .font(.geist(.caption2, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .scaledFrame(width: 28, relativeTo: .caption2)
+                    .background(Self.colors[index % Self.colors.count], in: Circle())
+                    .overlay(Circle().stroke(SL.card, lineWidth: 2))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private static let colors: [Color] = [SL.avatarFill, Color(uiColor: SL.overlayFirst), Color(uiColor: SL.overlaySecond), Color(hex: "5E5E5E")]
+
+    private func initials(_ name: String) -> String {
+        let letters = name.split(separator: " ").prefix(2).compactMap(\.first)
+        return letters.isEmpty ? "?" : String(letters).uppercased()
     }
 }
 
@@ -108,8 +148,8 @@ struct CommunityNotice: View {
     let message: String
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "exclamationmark.circle.fill").font(.body.weight(.semibold)).accessibilityHidden(true)
-            Text(message).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Image(systemName: "exclamationmark.circle.fill").font(.geist(.body, weight: .semibold)).accessibilityHidden(true)
+            Text(message).font(.geist(.callout)).fixedSize(horizontal: false, vertical: true)
         }
             .foregroundStyle(SL.errorText).frame(maxWidth: .infinity, alignment: .leading)
             .padding(16).background(SL.errorFill, in: RoundedRectangle(cornerRadius: 12))
@@ -124,10 +164,10 @@ struct CommunityEmpty: View {
     let icon: String
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: icon).font(.title2).foregroundStyle(SL.green).accessibilityHidden(true)
-            Text(title).font(.headline).foregroundStyle(SL.ink).accessibilityAddTraits(.isHeader)
-            Text(text).font(.callout).foregroundStyle(SL.muted).fixedSize(horizontal: false, vertical: true)
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(20).slPanel()
+            Image(systemName: icon).font(.geist(.title2)).foregroundStyle(SL.green).accessibilityHidden(true)
+            Text(title).font(.geist(.headline)).foregroundStyle(SL.ink).accessibilityAddTraits(.isHeader)
+            Text(text).font(.geist(.callout)).foregroundStyle(SL.muted).fixedSize(horizontal: false, vertical: true)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(20).pageCard()
     }
 }
 
@@ -150,7 +190,7 @@ private struct CircleEntryForm: View {
                     Section("Your training circle") {
                         TextField("Circle name", text: $name).accessibilityIdentifier("circle-name").disabled(model.isWorking)
                         TextField("What are you working on? (optional)", text: $description, axis: .vertical).lineLimit(3...5).disabled(model.isWorking)
-                        Text("Name: \(name.count)/80 · Description: \(description.count)/240").font(.caption).foregroundStyle(SL.muted)
+                        Text("Name: \(name.count)/80 · Description: \(description.count)/240").font(.geist(.caption)).foregroundStyle(SL.muted)
                     }
                     Section { Text("Your circle starts with you. Generate an invite code inside the circle when you're ready to add people.").foregroundStyle(SL.muted) }
                 } else {

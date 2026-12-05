@@ -25,7 +25,7 @@ struct EmailLoginView: View {
 
                 // --- Email Input ---
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Email Address").font(.headline).foregroundStyle(SL.ink)
+                    Text("Email Address").font(.geist(.headline)).foregroundStyle(SL.ink)
                     TextField("you@example.com", text: $emailVM.email)
                         .keyboardType(.emailAddress)
                         .textContentType(.emailAddress)
@@ -40,7 +40,7 @@ struct EmailLoginView: View {
 
                 // --- Password Input ---
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Password").font(.headline).foregroundStyle(SL.ink)
+                    Text("Password").font(.geist(.headline)).foregroundStyle(SL.ink)
                     SecureField("Enter your password", text: $emailVM.password)
                         .textContentType(.password)
                         .focused($focus, equals: .password)
@@ -60,7 +60,7 @@ struct EmailLoginView: View {
                                     SLActivityIndicator(size: 14)
                                 }
                                 Text(emailVM.isResettingPassword ? "Sending reset email…" : "Forgot password?")
-                                    .font(.system(.footnote, weight: .semibold))
+                                    .font(.geist(.footnote, weight: .semibold))
                                     .foregroundStyle(SL.link)
                             }
                             .minimumTapArea()
@@ -79,7 +79,7 @@ struct EmailLoginView: View {
                         Text(resetMessage)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(.callout)
+                    .font(.geist(.callout))
                     .foregroundStyle(SL.good)
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,7 +90,7 @@ struct EmailLoginView: View {
                 if let errorMessage = emailVM.errorMessage {
                     Text(errorMessage)
                         .foregroundStyle(SL.errorText)
-                        .font(.callout)
+                        .font(.geist(.callout))
                         .multilineTextAlignment(.center)
                         .transition(.opacity) // Fade in effect
                 }

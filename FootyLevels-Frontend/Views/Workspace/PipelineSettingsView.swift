@@ -16,7 +16,7 @@ struct PipelineSettingsView: View {
                     steps
 
                     Text("Choose where to reconstruct the selected player. The app loads saved meshes; it does not run the model.")
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .lineSpacing(3)
                         .foregroundStyle(SL.muted)
 
@@ -26,7 +26,7 @@ struct PipelineSettingsView: View {
                         }
                     } else {
                         Label("Not connected to a FootyLevels server.", systemImage: "network.slash")
-                            .font(.system(.footnote))
+                            .font(.geist(.footnote))
                             .foregroundStyle(SL.errorText)
                             .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,12 +72,12 @@ struct PipelineSettingsView: View {
         HStack(spacing: 6) {
             ForEach(Array(["Video", "Key frames", "SAM 3D Body", "3D inspection"].enumerated()), id: \.offset) { index, step in
                 if index > 0 {
-                    Image(systemName: "arrow.right").font(.system(.caption2))
+                    Image(systemName: "arrow.right").font(.geist(.caption2))
                 }
                 Text(step)
             }
         }
-        .font(.system(.caption2))
+        .font(.geist(.caption2))
         .foregroundStyle(SL.muted)
     }
 
@@ -92,11 +92,11 @@ struct PipelineSettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text(provider.label)
-                            .font(.system(.subheadline, weight: .semibold))
+                            .font(.geist(.subheadline, weight: .semibold))
                             .foregroundStyle(SL.ink)
                         Spacer()
                         Text(provider.ready ? "Configured" : "Setup needed")
-                            .font(.system(.caption2))
+                            .font(.geist(.caption2))
                             .foregroundStyle(provider.ready ? SL.good : SL.noticeText)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 4)
@@ -106,7 +106,7 @@ struct PipelineSettingsView: View {
                     Text(provider.reason ?? (provider.remote
                         ? "Selected frame crops are sent to fal. Usage is billed to your configured account."
                         : "Frames and models stay on the machine running the API."))
-                        .font(.system(.caption))
+                        .font(.geist(.caption))
                         .lineSpacing(2)
                         .foregroundStyle(SL.muted)
                         .multilineTextAlignment(.leading)
@@ -131,20 +131,20 @@ struct PipelineSettingsView: View {
                     .foregroundStyle(SL.iconTileText)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Server")
-                        .font(.system(.footnote, weight: .semibold))
+                        .font(.geist(.footnote, weight: .semibold))
                         .foregroundStyle(SL.ink)
                     Text(ServerSettings.baseURL?.absoluteString ?? "No server address set")
-                        .font(.system(.caption))
+                        .font(.geist(.caption))
                         .foregroundStyle(SL.muted)
                 }
                 Spacer()
                 if let mode = viewModel.health?.network?.mode {
                     Text(mode.uppercased())
-                        .font(.system(.caption2, weight: .semibold))
+                        .font(.geist(.caption2, weight: .semibold))
                         .foregroundStyle(SL.muted)
                 }
                 Image(systemName: "chevron.right")
-                    .font(.system(.caption))
+                    .font(.geist(.caption))
                     .foregroundStyle(SL.muted)
             }
             .padding(14)
@@ -159,14 +159,14 @@ struct PipelineSettingsView: View {
                 .foregroundStyle(SL.ink)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Using your GPU server")
-                    .font(.system(.footnote, weight: .semibold))
+                    .font(.geist(.footnote, weight: .semibold))
                     .foregroundStyle(SL.ink)
                 Text("Run the API in the SAM 3D Body environment on the server with scripts/serve_lan.sh, then enter the address it prints. Check the models with:")
-                    .font(.system(.caption))
+                    .font(.geist(.caption))
                     .lineSpacing(2)
                     .foregroundStyle(SL.muted)
                 Text("python -m backend.cli doctor")
-                    .font(.system(.caption2, design: .monospaced))
+                    .font(.geistMono(.caption2))
                     .foregroundStyle(SL.ink)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 7)

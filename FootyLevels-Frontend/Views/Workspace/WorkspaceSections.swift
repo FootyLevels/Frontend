@@ -14,7 +14,7 @@ struct InsightCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "viewfinder")
-                .font(.system(.title3))
+                .font(.geist(.title3))
                 .foregroundStyle(SL.iconTileText)
                 .scaledFrame(width: 34, relativeTo: .title3)
                 .background(SL.iconTile, in: RoundedRectangle(cornerRadius: 6))
@@ -31,7 +31,7 @@ struct InsightCard: View {
                                 Text("Select player")
                                 Image(systemName: "arrow.up.right")
                             }
-                            .font(.system(.caption2))
+                            .font(.geist(.caption2))
                             .foregroundStyle(SL.muted)
                         }
                         .buttonStyle(.plain)
@@ -42,7 +42,7 @@ struct InsightCard: View {
                     .tracking(-0.3)
                     .foregroundStyle(SL.ink)
                 Text(message)
-                    .font(.system(.caption))
+                    .font(.geist(.caption))
                     .lineSpacing(3)
                     .foregroundStyle(SL.muted)
             }
@@ -89,14 +89,14 @@ struct KeyFramesSection: View {
                             .tracking(-0.5)
                             .foregroundStyle(SL.ink)
                         Text(String(format: "%02d", project.frames.count))
-                            .font(.system(.caption2, weight: .medium))
+                            .font(.geist(.caption2, weight: .medium))
                             .foregroundStyle(SL.muted)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 3)
                             .background(SL.iconTile, in: RoundedRectangle(cornerRadius: 4))
                     }
                     Text("Choose a frame to inspect. Add your own moments as you watch.")
-                        .font(.system(.caption2))
+                        .font(.geist(.caption2))
                         .foregroundStyle(SL.muted)
                 }
                 Spacer()
@@ -136,7 +136,7 @@ struct KeyFramesSection: View {
                                   action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(.footnote, weight: .medium))
+                .font(.geist(.footnote, weight: .medium))
                 .foregroundStyle(SL.ink)
                 .scaledFrame(width: 30, relativeTo: .footnote)
                 .overlay(Circle().stroke(SL.line))
@@ -173,7 +173,7 @@ private struct FrameCard: View {
                 }
                 .overlay(alignment: .topLeading) {
                     Text(String(format: "%02d", order))
-                        .font(.system(.caption2))
+                        .font(.geist(.caption2))
                         .foregroundStyle(.white)
                         .frame(width: 22, height: 22)
                         .background(SL.videoStage.opacity(0.56), in: Circle())
@@ -182,7 +182,7 @@ private struct FrameCard: View {
                 .overlay(alignment: .topTrailing) {
                     if isSelected {
                         Image(systemName: "checkmark")
-                            .font(.system(.caption2, weight: .bold))
+                            .font(.geist(.caption2, weight: .bold))
                             .foregroundStyle(SL.tickText)
                             .frame(width: 20, height: 20)
                             .background(SL.tick, in: Circle())
@@ -191,7 +191,7 @@ private struct FrameCard: View {
                 }
                 .overlay(alignment: .bottomTrailing) {
                     Text(String(format: "%.2fs", frame.timestamp))
-                        .font(.system(.caption2).monospacedDigit())
+                        .font(.geist(.caption2).monospacedDigit())
                         .foregroundStyle(.white)
                         .padding(8)
                 }
@@ -199,14 +199,14 @@ private struct FrameCard: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(frame.label)
-                        .font(.system(.caption, weight: .semibold))
+                        .font(.geist(.caption, weight: .semibold))
                         .foregroundStyle(SL.ink)
                         .lineLimit(1)
                     HStack(spacing: 5) {
                         Circle().fill(SL.frameDot(frame.status)).frame(width: 5, height: 5)
                         Text(SL.frameStatusText(frame.status))
                     }
-                    .font(.system(.caption2))
+                    .font(.geist(.caption2))
                     .foregroundStyle(SL.muted)
                 }
                 .padding(.horizontal, 10)
@@ -242,7 +242,7 @@ struct PipelineBar: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: "cube")
-                    .font(.system(.title3))
+                    .font(.geist(.title3))
                     .foregroundStyle(SL.muted)
                     .frame(width: 40, height: 40)
                     .background(SL.pipelineIcon, in: RoundedRectangle(cornerRadius: 7))
@@ -253,7 +253,7 @@ struct PipelineBar: View {
                         .tracking(-0.4)
                         .foregroundStyle(SL.ink)
                     Text(subtitle)
-                        .font(.system(.caption))
+                        .font(.geist(.caption))
                         .foregroundStyle(SL.muted)
                 }
             }
@@ -315,10 +315,10 @@ struct WorkspaceFootnote: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 7) {
                 Image(systemName: "info.circle")
-                    .font(.system(.caption))
+                    .font(.geist(.caption))
                 Text("3D poses are estimates from a single image. Hidden limbs and foot contact may be inaccurate. Motion uses SAM 3 tracking, SAM 3D Body poses, and a SAM 3D Objects football. Ball depth assumes a 22 cm diameter; spin is not reconstructed. Camera movement is not separated from player movement.")
             }
-            .font(.system(.caption2))
+            .font(.geist(.caption2))
             .lineSpacing(3)
             .foregroundStyle(SL.muted)
 
@@ -327,7 +327,7 @@ struct WorkspaceFootnote: View {
                     Spacer()
                     Button(role: .destructive, action: onRemove) {
                         Label("Remove selected frame", systemImage: "trash")
-                            .font(.system(.caption2))
+                            .font(.geist(.caption2))
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(SL.errorText)

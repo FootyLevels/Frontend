@@ -13,12 +13,12 @@ struct LessonViewOptions<Model: LessonPlayer>: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     Text("View")
-                        .font(.system(.title3, weight: .semibold))
+                        .font(.geist(.title3, weight: .semibold))
                         .foregroundStyle(SL.ink)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button("Done") { dismiss() }
-                        .font(.system(.body, weight: .semibold))
+                        .font(.geist(.body, weight: .semibold))
                         .foregroundStyle(SL.link)
                         .minimumTapArea()
                 }
@@ -67,7 +67,7 @@ struct LessonViewOptions<Model: LessonPlayer>: View {
     private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(title.uppercased())
-                .font(.system(.caption, weight: .semibold))
+                .font(.geist(.caption, weight: .semibold))
                 .tracking(0.7)
                 .foregroundStyle(SL.muted)
                 .accessibilityAddTraits(.isHeader)
@@ -84,7 +84,7 @@ struct LessonViewOptions<Model: LessonPlayer>: View {
                 main = .body
             } label: {
                 Text(angle.rawValue)
-                    .font(.system(.footnote, weight: .semibold))
+                    .font(.geist(.footnote, weight: .semibold))
                     .lineLimit(1)
                     .foregroundStyle(on ? SL.onGreen : SL.ink)
                     .padding(.horizontal, 10)
@@ -104,7 +104,7 @@ struct LessonViewOptions<Model: LessonPlayer>: View {
             Circle().fill(color).frame(width: 10, height: 10)
             Text(text)
         }
-        .font(.system(.footnote))
+        .font(.geist(.footnote))
         .foregroundStyle(SL.muted)
     }
 }
@@ -128,7 +128,7 @@ struct PillPicker<Value: Hashable>: View {
                     selection = option.value
                 } label: {
                     Text(option.label)
-                        .font(.system(.footnote, weight: .semibold))
+                        .font(.geist(.footnote, weight: .semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                         .foregroundStyle(on ? SL.onGreen : SL.muted)
@@ -158,13 +158,13 @@ private struct OptionToggle: View {
         Button { isOn.toggle() } label: {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark")
-                    .font(.system(.caption, weight: .bold))
+                    .font(.geist(.caption, weight: .bold))
                     .foregroundStyle(isOn ? SL.onGreen : .clear)
                     .frame(width: 22, height: 22)
                     .background(isOn ? SL.tint : .clear, in: RoundedRectangle(cornerRadius: 7))
                     .overlay(RoundedRectangle(cornerRadius: 7).stroke(isOn ? SL.tint : SL.controlBorder, lineWidth: 2))
                 Text(title)
-                    .font(.system(.subheadline, weight: .semibold))
+                    .font(.geist(.subheadline, weight: .semibold))
                     .foregroundStyle(SL.ink)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

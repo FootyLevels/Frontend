@@ -28,10 +28,10 @@ struct CloudProjectStatusView: View {
                 if let message = model.errorMessage ?? model.playbackError {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "exclamationmark.circle.fill")
-                            .font(.body.weight(.semibold))
+                            .font(.geist(.body, weight: .semibold))
                             .accessibilityHidden(true)
                         Text(message)
-                            .font(.callout)
+                            .font(.geist(.callout))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(SL.errorText)
@@ -106,12 +106,12 @@ struct CloudProjectStatusView: View {
                         HStack(spacing: 10) {
                             if job.isActive { SLActivityIndicator() }
                             Text(job.statusText)
-                                .font(.headline)
+                                .font(.geist(.headline))
                                 .foregroundStyle(SL.ink)
                         }
                         if job.isActive {
                             Text("You can leave this screen and return later. Generation continues on the team server.")
-                                .font(.callout)
+                                .font(.geist(.callout))
                                 .foregroundStyle(SL.muted)
                             if job.kind != "prepareMedia" {
                                 Button("Cancel generation", role: .destructive) { model.cancelGeneration() }
@@ -146,7 +146,7 @@ struct CloudProjectStatusView: View {
                 }
 
                 Text("The included example remains available offline in the library.")
-                    .font(.footnote)
+                    .font(.geist(.footnote))
                     .foregroundStyle(SL.muted)
             }
             .padding(.horizontal, 18)
@@ -181,12 +181,12 @@ struct CloudProjectStatusView: View {
                 .foregroundStyle(SL.ink)
             if let label = model.project.label, !label.isEmpty {
                 Text(label)
-                    .font(.subheadline)
+                    .font(.geist(.subheadline))
                     .foregroundStyle(SL.muted)
             }
             if let media = model.project.preparedMedia {
                 Text("\(String(format: "%.1f s", media.duration)) · \(media.width)×\(media.height) · Private")
-                    .font(.caption.monospacedDigit())
+                    .font(.geistMono(.caption))
                     .foregroundStyle(SL.muted)
             }
             if model.project.state == "preparing" {
@@ -223,7 +223,7 @@ struct CloudProjectStatusView: View {
                     }
                     .buttonStyle(.slPrimaryWide)
                     Text("\(entry.title) · AI-generated, private to you.")
-                        .font(.footnote)
+                        .font(.geist(.footnote))
                         .foregroundStyle(SL.muted)
                 }
             case .building(let status):
@@ -235,7 +235,7 @@ struct CloudProjectStatusView: View {
             case .idle, .needsConsent, .failed:
                 if case .failed(let message) = lesson.phase {
                     Text(message)
-                        .font(.callout)
+                        .font(.geist(.callout))
                         .foregroundStyle(SL.errorText)
                 }
                 Button { lesson.createLesson() } label: {
@@ -244,7 +244,7 @@ struct CloudProjectStatusView: View {
                 .buttonStyle(.slPrimaryWide)
                 .disabled(!lesson.canCreate)
                 Text("AI watches your clip and writes a Watch, Break it down, Practise and Test lesson with your own 3D motion.")
-                    .font(.footnote)
+                    .font(.geist(.footnote))
                     .foregroundStyle(SL.muted)
             }
         }
@@ -263,7 +263,7 @@ struct CloudProjectStatusView: View {
                         Button("\((Double(index) / 30).formatted(.number.precision(.fractionLength(2)))) s") {
                             model.selectPose(index)
                         }
-                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .font(.geistMono(.caption, weight: .semibold))
                         .padding(.horizontal, 12)
                         .frame(minHeight: 44)
                         .foregroundStyle(isSelected ? SL.presetActiveText : SL.ink)
@@ -280,8 +280,8 @@ struct CloudProjectStatusView: View {
                     .accessibilityIdentifier("private-pose-stage")
                     .accessibilityValue(pose.isLoading ? "Loading" : pose.missingPose ? "Missing pose" : pose.stageRoot == nil ? "Unavailable" : "Ready")
                 if pose.isLoading { SLLoadingState(title: "Loading selected pose…").padding(20) }
-                if pose.missingPose { Text("Player not reconstructed at this moment").font(.callout).foregroundStyle(SL.muted) }
-                if let error = pose.errorMessage { Text(error).foregroundStyle(SL.errorText).font(.callout).padding() }
+                if pose.missingPose { Text("Player not reconstructed at this moment").font(.geist(.callout)).foregroundStyle(SL.muted) }
+                if let error = pose.errorMessage { Text(error).foregroundStyle(SL.errorText).font(.geist(.callout)).padding() }
             }
             .frame(height: 340)
             .background(SL.stage)
@@ -290,7 +290,7 @@ struct CloudProjectStatusView: View {
 
             if let index = model.selectedKeyframe {
                 Text("Source time: \((Double(index) / 30).formatted(.number.precision(.fractionLength(2)))) s")
-                    .font(.caption.monospacedDigit())
+                    .font(.geistMono(.caption))
                     .foregroundStyle(SL.muted)
             }
 
@@ -314,7 +314,7 @@ struct CloudProjectStatusView: View {
             }
 
             Text("Selecting a pose pauses the source video at that moment. Drag the model to orbit.")
-                .font(.footnote)
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.muted)
         }
         .padding(16)
@@ -325,14 +325,14 @@ struct CloudProjectStatusView: View {
     private func segmentPicker(_ media: CloudPreparedMedia) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Select 1–10 seconds from your video.")
-                .font(.callout)
+                .font(.geist(.callout))
                 .foregroundStyle(SL.muted)
 
             HStack {
-                Text("Start").font(.callout)
+                Text("Start").font(.geist(.callout))
                 Spacer()
                 Text("\((startFrame / 30).formatted(.number.precision(.fractionLength(2)))) s")
-                    .font(.callout.monospacedDigit())
+                    .font(.geistMono(.callout))
                     .foregroundStyle(SL.muted)
             }
             if media.frameCount > 30 {
@@ -341,10 +341,10 @@ struct CloudProjectStatusView: View {
             }
 
             HStack {
-                Text("Length").font(.callout)
+                Text("Length").font(.geist(.callout))
                 Spacer()
                 Text("\((length / 30).formatted(.number.precision(.fractionLength(2)))) s")
-                    .font(.callout.monospacedDigit())
+                    .font(.geistMono(.callout))
                     .foregroundStyle(SL.muted)
             }
             let maximum = Double(min(300, media.frameCount - Int(startFrame)))
@@ -386,7 +386,7 @@ struct CloudProjectStatusView: View {
                     .accessibilityValue(motion.accessibilityStatus)
                 switch motion.state {
                 case .loading(let message): SLLoadingState(title: message).padding(20)
-                case .failed(let message): Text(message).font(.callout).foregroundStyle(SL.errorText).padding()
+                case .failed(let message): Text(message).font(.geist(.callout)).foregroundStyle(SL.errorText).padding()
                 case .ready: EmptyView()
                 }
             }
@@ -397,22 +397,22 @@ struct CloudProjectStatusView: View {
 
             if motion.missingPose {
                 Text("Player not reconstructed in this frame")
-                    .font(.callout)
+                    .font(.geist(.callout))
                     .foregroundStyle(SL.noticeText)
             }
             if motion.waitingForChunk {
                 Text("Loading this frame’s 3D data…")
-                    .font(.callout)
+                    .font(.geist(.callout))
                     .foregroundStyle(SL.muted)
             }
             if let warning = motion.assetWarning {
                 Text(warning)
-                    .font(.callout)
+                    .font(.geist(.callout))
                     .foregroundStyle(SL.errorText)
             }
 
             Text("Source time: \(motion.sourceTime.formatted(.number.precision(.fractionLength(2)))) s")
-                .font(.caption.monospacedDigit())
+                .font(.geistMono(.caption))
                 .foregroundStyle(SL.muted)
 
             SLCameraPresetBar(
@@ -445,7 +445,7 @@ struct CloudProjectStatusView: View {
             .pickerStyle(.segmented)
 
             Text("Video and 3D playback stay in sync. Drag the model to orbit.")
-                .font(.footnote)
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.muted)
         }
         .padding(16)
@@ -498,7 +498,7 @@ struct SLCameraPresetBar: View {
                         onSelect(angle)
                     } label: {
                         Text(angle.rawValue)
-                            .font(.caption.weight(.semibold))
+                            .font(.geist(.caption, weight: .semibold))
                             .foregroundStyle(isSelected ? SL.presetActiveText : SL.ink)
                             .padding(.horizontal, 12)
                             .frame(minHeight: 44)
@@ -513,7 +513,7 @@ struct SLCameraPresetBar: View {
                     onReset()
                 } label: {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.geist(.subheadline, weight: .semibold))
                         .foregroundStyle(SL.ink)
                         .frame(minWidth: 44, minHeight: 44)
                         .background(SL.raised, in: Circle())
@@ -538,9 +538,9 @@ struct SLToggleChip: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: isOn ? "checkmark.circle.fill" : systemImage)
-                    .font(.caption.weight(.semibold))
+                    .font(.geist(.caption, weight: .semibold))
                 Text(title)
-                    .font(.caption.weight(.semibold))
+                    .font(.geist(.caption, weight: .semibold))
             }
             .foregroundStyle(isOn ? SL.presetActiveText : SL.ink)
             .padding(.horizontal, 12)
@@ -566,11 +566,11 @@ struct SLBodyStyleMenu: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "square.grid.3x3")
-                    .font(.caption.weight(.semibold))
+                    .font(.geist(.caption, weight: .semibold))
                 Text(selection.label)
-                    .font(.caption.weight(.semibold))
+                    .font(.geist(.caption, weight: .semibold))
                 Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
+                    .font(.geist(.caption2, weight: .bold))
             }
             .foregroundStyle(SL.ink)
             .padding(.horizontal, 12)

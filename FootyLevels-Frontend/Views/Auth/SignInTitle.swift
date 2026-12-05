@@ -22,7 +22,7 @@ struct SignInTitle: View {
             // At the largest text sizes the words wrap as plain text instead.
             Text("Welcome to FootyLevels")
         }
-        .font(.system(.largeTitle))
+        .font(.geist(.largeTitle))
         .tracking(-0.6)
         .foregroundStyle(.white)
         .accessibilityRepresentation {

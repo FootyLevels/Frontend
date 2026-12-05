@@ -119,11 +119,11 @@ struct LessonLibraryView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Lessons")
-                    .font(.system(.title2))
+                    .font(.geist(.title2))
                     .foregroundStyle(SL.ink)
                 Spacer(minLength: 8)
                 Text("\(lessons.count + 1) · available offline")
-                    .font(.system(.footnote))
+                    .font(.geist(.footnote))
                     .foregroundStyle(SL.muted)
             }
             VStack(spacing: 0) {
@@ -186,12 +186,12 @@ private struct LearnHero: View {
             }
             Spacer(minLength: 56)
             Text("Learn the move,\nin motion.")
-                .font(.system(.largeTitle))
+                .font(.geist(.largeTitle))
                 .tracking(-0.6)
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
             Text("Watch the move, explore it in 3D, then practise one step at a time.")
-                .font(.system(.subheadline))
+                .font(.geist(.subheadline))
                 .foregroundStyle(.white.opacity(0.92))
                 .fixedSize(horizontal: false, vertical: true)
             if let featured {
@@ -201,9 +201,9 @@ private struct LearnHero: View {
                     } label: {
                         HStack(spacing: 10) {
                             Text("Start \(featured.title.replacingOccurrences(of: " Lesson", with: ""))")
-                                .font(.system(.subheadline, weight: .semibold))
+                                .font(.geist(.subheadline, weight: .semibold))
                             Image(systemName: "arrow.up.right")
-                                .font(.system(.footnote, weight: .bold))
+                                .font(.geist(.footnote, weight: .bold))
                                 .foregroundStyle(SL.onGreen)
                                 .scaledFrame(width: 32, relativeTo: .footnote)
                                 .background(SL.tint, in: Circle())
@@ -216,13 +216,13 @@ private struct LearnHero: View {
                     }
                     .buttonStyle(.plain)
                     Text(featured.skills.count == 1 ? "1 skill · offline" : "\(featured.skills.count) skills · offline")
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .foregroundStyle(.white.opacity(0.92))
                         .frame(minHeight: 46)
                 }
             } else if let emptyRole {
                 Label("\(emptyRole.label): lessons coming soon", systemImage: emptyRole.symbol)
-                    .font(.system(.subheadline, weight: .semibold))
+                    .font(.geist(.subheadline, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 46)
@@ -261,7 +261,7 @@ private struct PracticeCard: View {
                 Image(systemName: "chevron.right")
                     .accessibilityHidden(true)
             }
-            .font(.system(.caption, weight: .semibold))
+            .font(.geist(.caption, weight: .semibold))
             .padding(.horizontal, 4)
             ForEach(Array(drills.enumerated()), id: \.offset) { index, drill in
                 VStack(alignment: .leading, spacing: 3) {
@@ -270,7 +270,7 @@ private struct PracticeCard: View {
                             Circle().fill(SL.lime).frame(width: 6, height: 6)
                         }
                         Text(drill.title)
-                            .font(.system(.footnote, weight: .semibold))
+                            .font(.geist(.footnote, weight: .semibold))
                             .lineLimit(2)
                     }
                     HStack {
@@ -278,7 +278,7 @@ private struct PracticeCard: View {
                         Spacer(minLength: 6)
                         Text("\(drill.reps) reps").monospacedDigit()
                     }
-                    .font(.system(.caption2))
+                    .font(.geist(.caption2))
                     .opacity(0.92)
                 }
                 .padding(.horizontal, 10)

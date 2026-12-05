@@ -62,13 +62,13 @@ private struct SectionPill: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: "chevron.up")
-                    .font(.system(.footnote, weight: .bold))
+                    .font(.geist(.footnote, weight: .bold))
                 // Wraps rather than cut off at the largest text sizes.
                 Text(stage.rawValue)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .font(.system(.subheadline, weight: .semibold))
+            .font(.geist(.subheadline, weight: .semibold))
             .foregroundStyle(SL.bubbleInk)
             .padding(.horizontal, 18)
             .padding(.vertical, 6)

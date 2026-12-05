@@ -68,10 +68,10 @@ struct UserLessonsSection: View {
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Couldn't load your lessons")
-                                    .font(.system(.callout, weight: .semibold))
+                                    .font(.geist(.callout, weight: .semibold))
                                     .foregroundStyle(SL.ink)
                                 Text(errorMessage)
-                                    .font(.footnote)
+                                    .font(.geist(.footnote))
                                     .foregroundStyle(SL.muted)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -102,21 +102,21 @@ struct UserLessonsSection: View {
 
     private var sectionHeader: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("From your videos").font(.system(.title2)).foregroundStyle(SL.ink)
+            Text("From your videos").font(.geist(.title2)).foregroundStyle(SL.ink)
             Spacer(minLength: 8)
-            Label("AI-generated", systemImage: "sparkles").font(.footnote).foregroundStyle(SL.muted)
+            Label("AI-generated", systemImage: "sparkles").font(.geist(.footnote)).foregroundStyle(SL.muted)
         }
     }
 
     private func row(_ lesson: CloudLesson) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(lesson.title).font(.system(.callout, weight: .semibold)).foregroundStyle(SL.ink)
+                Text(lesson.title).font(.geist(.callout, weight: .semibold)).foregroundStyle(SL.ink)
                 Text(lesson.skills.map(\.name).joined(separator: " · "))
-                    .font(.footnote).foregroundStyle(SL.muted).lineLimit(2)
+                    .font(.geist(.footnote)).foregroundStyle(SL.muted).lineLimit(2)
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SL.muted)
+            Image(systemName: "chevron.right").font(.geist(.footnote, weight: .semibold)).foregroundStyle(SL.muted)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)

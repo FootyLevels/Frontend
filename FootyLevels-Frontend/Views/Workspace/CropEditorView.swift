@@ -26,7 +26,7 @@ struct CropEditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Drag a box around the full body, including hands and feet. Leave a small margin and exclude other players.")
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .lineSpacing(3)
                         .foregroundStyle(SL.muted)
 
@@ -38,7 +38,7 @@ struct CropEditorView: View {
 
                     if frame.isReady {
                         Text("Saving a new box discards this frame’s current model.")
-                            .font(.system(.caption2))
+                            .font(.geist(.caption2))
                             .foregroundStyle(SL.noticeText)
                     }
 
@@ -95,14 +95,14 @@ struct CropEditorView: View {
             ForEach(Array(["Left", "Top", "Right", "Bottom"].enumerated()), id: \.offset) { index, label in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(label)
-                        .font(.system(.caption2))
+                        .font(.geist(.caption2))
                         .foregroundStyle(SL.muted)
                     TextField(label, value: Binding(
                         get: { Int((box[index] * 100).rounded()) },
                         set: { box[index] = Double(Swift.min(Swift.max($0, 0), 100)) / 100 }
                     ), format: .number)
                     .keyboardType(.numberPad)
-                    .font(.system(.footnote))
+                    .font(.geist(.footnote))
                     .foregroundStyle(SL.ink)
                     .padding(6)
                     .background(SL.raised, in: RoundedRectangle(cornerRadius: 4))

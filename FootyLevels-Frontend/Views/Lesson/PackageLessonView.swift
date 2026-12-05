@@ -154,11 +154,11 @@ private struct SkillMenu: View {
         } label: {
             HStack(spacing: 6) {
                 Text(model.skill.short)
-                    .font(.system(.body, weight: .semibold))
+                    .font(.geist(.body, weight: .semibold))
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Image(systemName: "chevron.down")
-                    .font(.system(.caption, weight: .semibold))
+                    .font(.geist(.caption, weight: .semibold))
             }
             .frame(maxWidth: compact ? 150 : 210, alignment: .leading)
             // White over the video, black over the light 3D stage: the bar's own colour.
@@ -189,7 +189,7 @@ private struct ViewButton: View {
     private var button: some View {
         Button(action: action) {
             Image(systemName: "slider.horizontal.3")
-                .font(.system(.body, weight: .semibold))
+                .font(.geist(.body, weight: .semibold))
                 .foregroundStyle(lit ? Color.black : Color.primary)
         }
         .accessibilityLabel("View options")

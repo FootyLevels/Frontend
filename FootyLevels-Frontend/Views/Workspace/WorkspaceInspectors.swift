@@ -66,14 +66,14 @@ struct MotionInspectorPanel: View {
     private var emptyState: some View {
         VStack(spacing: 10) {
             Image(systemName: "waveform.path.ecg")
-                .font(.system(.largeTitle, weight: .light))
+                .font(.geist(.largeTitle, weight: .light))
                 .foregroundStyle(SL.muted)
             Text("See the move in motion.")
                 .font(SL.display(.title2))
                 .tracking(-0.8)
                 .foregroundStyle(SL.ink)
             Text(emptyMessage)
-                .font(.system(.footnote))
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.muted)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 290)
@@ -93,7 +93,7 @@ struct MotionInspectorPanel: View {
             .padding(.top, 6)
             if !canGenerate, motion?.isActive != true, let blocker {
                 Text(blocker)
-                    .font(.system(.caption2))
+                    .font(.geist(.caption2))
                     .foregroundStyle(SL.muted)
                     .multilineTextAlignment(.center)
             }
@@ -135,7 +135,7 @@ private struct MotionStageOverlays: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if !contact.isEmpty, model.state == .ready {
                         Text(contact)
-                            .font(.system(.caption2))
+                            .font(.geist(.caption2))
                             .foregroundStyle(SL.muted)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 6)
@@ -144,7 +144,7 @@ private struct MotionStageOverlays: View {
                     }
                     if model.missingPose {
                         Text("Player not reconstructed in this frame")
-                            .font(.system(.caption2))
+                            .font(.geist(.caption2))
                             .foregroundStyle(SL.noticeText)
                             .padding(8)
                             .background(SL.noticeFill, in: RoundedRectangle(cornerRadius: 4))
@@ -160,7 +160,7 @@ private struct MotionStageOverlays: View {
         .overlay(alignment: .topTrailing) {
             if let sequence = model.sequence, model.loadedChunks < sequence.chunks.count, model.state == .ready {
                 Label("\(model.loadedChunks)/\(sequence.chunks.count)", systemImage: "arrow.down.circle")
-                    .font(.system(.caption2).monospacedDigit())
+                    .font(.geist(.caption2).monospacedDigit())
                     .foregroundStyle(SL.presetText)
                     .padding(12)
                     .allowsHitTesting(false)
@@ -209,7 +209,7 @@ struct PoseInspectorPanel: View {
                         Text("↑ Y")
                         Text("→ X")
                     }
-                    .font(.system(.caption2))
+                    .font(.geist(.caption2))
                     .foregroundStyle(SL.muted)
                     .padding(16)
                     .allowsHitTesting(false)
@@ -245,7 +245,7 @@ struct PoseInspectorPanel: View {
                     .frame(width: 83, height: 29)
                     .rotationEffect(.degrees(-30))
                 Image(systemName: "cube")
-                    .font(.system(.largeTitle, weight: .ultraLight))
+                    .font(.geist(.largeTitle, weight: .ultraLight))
                     .foregroundStyle(SL.muted)
             }
             .frame(height: 64)
@@ -257,7 +257,7 @@ struct PoseInspectorPanel: View {
             Text(pending
                  ? "SAM 3D Body is reconstructing the selected person. This view will update when the mesh is ready."
                  : frame.error ?? "Reconstruct this key frame to explore the player’s body position from every angle.")
-                .font(.system(.footnote))
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.muted)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 290)
@@ -272,7 +272,7 @@ struct PoseInspectorPanel: View {
                 .padding(.top, 6)
                 if !canGenerate, let blocker {
                     Text(blocker)
-                        .font(.system(.caption2))
+                        .font(.geist(.caption2))
                         .foregroundStyle(SL.muted)
                         .multilineTextAlignment(.center)
                 }
@@ -296,7 +296,7 @@ private struct StageFrameLabel: View {
                 .tracking(-0.5)
                 .foregroundStyle(SL.muted)
             Text("FRAME /\n\(String(format: "%.2f", seconds))s")
-                .font(.system(.caption2, weight: .medium))
+                .font(.geist(.caption2, weight: .medium))
                 .tracking(1)
                 .foregroundStyle(SL.muted)
         }
@@ -320,7 +320,7 @@ struct StageMessage: View {
             Text(message)
                 .multilineTextAlignment(.center)
         }
-        .font(.system(.footnote))
+        .font(.geist(.footnote))
         .foregroundStyle(isLoading ? SL.ink : SL.errorText)
         .padding(25)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -379,7 +379,7 @@ struct PresetToolbar: View {
         ForEach(CameraAngle.allCases) { angle in
             Button { onSelect(angle) } label: {
                 Text(angle.rawValue)
-                    .font(.system(.caption))
+                    .font(.geist(.caption))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(selection == angle ? SL.presetActiveText : SL.presetText)
@@ -400,7 +400,7 @@ struct PresetToolbar: View {
             onSelect(.source)
         } label: {
             Image(systemName: "arrow.counterclockwise")
-                .font(.system(.subheadline))
+                .font(.geist(.subheadline))
                 .foregroundStyle(SL.ink)
                 .scaledFrame(width: 30, relativeTo: .subheadline)
                 .minimumTapArea()
@@ -433,7 +433,7 @@ private struct OptionsRow<Toggles: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .toggleStyle(CheckToggleStyle())
-        .font(.system(.caption2))
+        .font(.geist(.caption2))
         .foregroundStyle(SL.muted)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

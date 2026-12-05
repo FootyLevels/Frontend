@@ -39,7 +39,7 @@ struct ClipImportEditor: View {
                     TextField("Title", text: $title).accessibilityIdentifier("clipTitle")
                     TextField("Label (optional)", text: $label)
                     Text("Only the selected video is uploaded. Audio is removed.")
-                        .font(.footnote)
+                        .font(.geist(.footnote))
                         .foregroundStyle(SL.muted)
                 }
                 Section("Choose up to 60 seconds") {
@@ -47,7 +47,7 @@ struct ClipImportEditor: View {
                         Text("Start")
                         Spacer()
                         Text("\(start, specifier: "%.1f") s")
-                            .font(.callout.monospacedDigit())
+                            .font(.geistMono(.callout))
                             .foregroundStyle(SL.muted)
                     }
                     if let range = ClipTrim.startRange(duration: clip.duration) {
@@ -61,7 +61,7 @@ struct ClipImportEditor: View {
                         Text("End")
                         Spacer()
                         Text("\(end, specifier: "%.1f") s")
-                            .font(.callout.monospacedDigit())
+                            .font(.geistMono(.callout))
                             .foregroundStyle(SL.muted)
                     }
                     if let range = ClipTrim.endRange(start: start, duration: clip.duration) {
@@ -71,7 +71,7 @@ struct ClipImportEditor: View {
                             }
                     }
                     Text("\(end - start, specifier: "%.1f") seconds · prepared as a private MP4, maximum 50 MB")
-                        .font(.footnote.monospacedDigit())
+                        .font(.geistMono(.footnote))
                         .foregroundStyle(SL.muted)
                 }
                 Section {

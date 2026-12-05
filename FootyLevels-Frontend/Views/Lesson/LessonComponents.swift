@@ -64,9 +64,9 @@ struct StagePicker<Model: LessonPlayer>: View {
                 } label: {
                     VStack(spacing: 2) {
                         Text("\(stage.number)")
-                            .font(.system(.caption2, weight: .semibold).monospacedDigit())
+                            .font(.geist(.caption2, weight: .semibold).monospacedDigit())
                         Text(stage.rawValue)
-                            .font(.system(.caption, weight: selected ? .semibold : .regular))
+                            .font(.geist(.caption, weight: selected ? .semibold : .regular))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
@@ -132,7 +132,7 @@ struct LessonStageView<Model: LessonPlayer>: View {
         .overlay(alignment: .topLeading) {
             if !shotLabel.isEmpty {
                 Text(shotLabel.uppercased())
-                    .font(.system(.caption2, weight: .medium))
+                    .font(.geist(.caption2, weight: .medium))
                     .tracking(0.8)
                     .foregroundStyle(SL.videoText)
                     .lineLimit(1)
@@ -165,7 +165,7 @@ struct LessonStageView<Model: LessonPlayer>: View {
         .overlay(alignment: .topLeading) {
             if model.mirror {
                 Text("MIRRORED")
-                    .font(.system(.caption2, weight: .semibold))
+                    .font(.geist(.caption2, weight: .semibold))
                     .tracking(0.8)
                     .foregroundStyle(Color.black)
                     .padding(.horizontal, 8)
@@ -189,7 +189,7 @@ private struct PhaseCue: View {
                 .font(SL.display(.subheadline))
                 .foregroundStyle(SL.videoText)
             Text(text)
-                .font(.system(.caption2))
+                .font(.geist(.caption2))
                 .foregroundStyle(SL.videoText)
                 .lineLimit(2)
         }
@@ -219,7 +219,7 @@ struct LessonTransport<Model: LessonPlayer, Timeline: View>: View {
                     }
                 } label: {
                     Text("\(model.playback.speed.formatted())×")
-                        .font(.system(.caption, weight: .semibold).monospacedDigit())
+                        .font(.geist(.caption, weight: .semibold).monospacedDigit())
                         .frame(minWidth: 34, minHeight: 32)
                         .overlay(Capsule().stroke(SL.controlBorder))
                         .minimumTapArea()
@@ -243,7 +243,7 @@ struct LessonTransport<Model: LessonPlayer, Timeline: View>: View {
                     Toggle("Follow", isOn: $model.overlays.follow)
                 }
                 .toggleStyle(CheckToggleStyle())
-                .font(.system(.caption))
+                .font(.geist(.caption))
                 .foregroundStyle(SL.muted)
                 .padding(.vertical, 2)
             }
@@ -257,7 +257,7 @@ struct LessonTransport<Model: LessonPlayer, Timeline: View>: View {
     private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(.caption, weight: .semibold))
+                .font(.geist(.caption, weight: .semibold))
                 .scaledFrame(width: 32, relativeTo: .caption)
                 .overlay(Capsule().stroke(SL.controlBorder))
                 .minimumTapArea()
@@ -269,7 +269,7 @@ struct LessonTransport<Model: LessonPlayer, Timeline: View>: View {
     private func toggle(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(.caption, weight: .semibold))
+                .font(.geist(.caption, weight: .semibold))
                 .padding(.horizontal, 9)
                 .frame(minHeight: 32)
                 .foregroundStyle(on ? SL.onGreen : SL.ink)
@@ -290,7 +290,7 @@ struct PlayButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
-                .font(.system(.footnote, weight: .semibold))
+                .font(.geist(.footnote, weight: .semibold))
                 .foregroundStyle(SL.onGreen)
                 .scaledFrame(width: 40, height: 32, relativeTo: .footnote)
                 .background(SL.green, in: Capsule())
@@ -307,7 +307,7 @@ struct TimeLabel: View {
 
     var body: some View {
         Text(String(format: "%.2f s", playback.currentTime))
-            .font(.system(.caption).monospacedDigit())
+            .font(.geist(.caption).monospacedDigit())
             .foregroundStyle(SL.muted)
     }
 }
@@ -355,7 +355,7 @@ struct SectionHeading: View {
                 .tracking(-0.6)
                 .foregroundStyle(SL.ink)
             Text(text)
-                .font(.system(.subheadline))
+                .font(.geist(.subheadline))
                 .foregroundStyle(SL.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -370,7 +370,7 @@ struct NumberBadge: View {
 
     var body: some View {
         Text(text)
-            .font(.system(.caption, weight: .semibold).monospacedDigit())
+            .font(.geist(.caption, weight: .semibold).monospacedDigit())
             .foregroundStyle(filled ? filledForeground : SL.ink)
             .scaledFrame(width: 26, relativeTo: .caption)
             .background(filled ? color : .clear, in: Circle())

@@ -24,16 +24,16 @@ struct CircleShareView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Share with \(circle.name)").font(.headline)
-                    Text("Choose a prepared video and, if you want, its completed 3D motion. Only the items you confirm become available to this circle.").font(.callout).foregroundStyle(SL.muted)
-                    if let previous { Label("Linked to your earlier \(previous.skill) attempt", systemImage: "arrow.triangle.2.circlepath").font(.callout).foregroundStyle(SL.green) }
+                    Text("Share with \(circle.name)").font(.geist(.headline))
+                    Text("Choose a prepared video and, if you want, its completed 3D motion. Only the items you confirm become available to this circle.").font(.geist(.callout)).foregroundStyle(SL.muted)
+                    if let previous { Label("Linked to your earlier \(previous.skill) attempt", systemImage: "arrow.triangle.2.circlepath").font(.geist(.callout)).foregroundStyle(SL.green) }
                 }
                 Section("Your prepared video") { projectChoices }
                 if selected != nil { motionChoice }
                 Section("What are you practising?") {
                     TextField("Skill or move", text: $skill).accessibilityIdentifier("share-skill").disabled(model.isWorking)
                     TextField("What would you like feedback on? (optional)", text: $note, axis: .vertical).lineLimit(3...6).accessibilityIdentifier("share-note").disabled(model.isWorking)
-                    Text("Skill: \(skill.count)/60 · Note: \(note.count)/500").font(.caption).foregroundStyle(SL.muted)
+                    Text("Skill: \(skill.count)/60 · Note: \(note.count)/500").font(.geist(.caption)).foregroundStyle(SL.muted)
                 }
                 if let error = model.errorMessage { Section { CommunityNotice(message: error) } }
                 Section {
@@ -79,14 +79,14 @@ struct CircleShareView: View {
                 Toggle("Include this 3D motion", isOn: $model.includeMotion)
                     .accessibilityIdentifier("share-include-motion")
                 Text("Selected motion: \(CommunityValidation.timeLabel(motion.startTime))–\(CommunityValidation.timeLabel(motion.startTime + motion.duration)) in your video.")
-                    .font(.caption.monospacedDigit()).foregroundStyle(SL.muted)
+                    .font(.geistMono(.caption)).foregroundStyle(SL.muted)
                 if motion.reconstruction.outcome == "partial" {
                     Label("Some frames have no reconstructed pose.", systemImage: "exclamationmark.circle")
-                        .font(.caption).foregroundStyle(SL.noticeText)
+                        .font(.geist(.caption)).foregroundStyle(SL.noticeText)
                 }
-                Text("This shares the current result with the circle. Future generated results stay private until you share them separately.").font(.footnote).foregroundStyle(SL.muted)
-            } else if let message = model.motionMessage { Text(message).font(.callout).foregroundStyle(SL.muted) }
-            Text("Video only is the default. You can share a video even when no 3D motion is available.").font(.footnote).foregroundStyle(SL.muted)
+                Text("This shares the current result with the circle. Future generated results stay private until you share them separately.").font(.geist(.footnote)).foregroundStyle(SL.muted)
+            } else if let message = model.motionMessage { Text(message).font(.geist(.callout)).foregroundStyle(SL.muted) }
+            Text("Video only is the default. You can share a video even when no 3D motion is available.").font(.geist(.footnote)).foregroundStyle(SL.muted)
         }.disabled(model.isWorking)
     }
 
@@ -109,7 +109,7 @@ struct CircleShareView: View {
                                     .scaledToFill()
                             } else {
                                 Image(systemName: "film")
-                                    .font(.callout)
+                                    .font(.geist(.callout))
                                     .foregroundStyle(SL.videoMuted)
                             }
                         }
@@ -119,17 +119,17 @@ struct CircleShareView: View {
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text(project.title)
-                                .font(.callout.weight(.semibold))
+                                .font(.geist(.callout, weight: .semibold))
                                 .lineLimit(2)
                             if let metadata = metadataLine(for: project) {
                                 Text(metadata)
-                                    .font(.caption.monospacedDigit())
+                                    .font(.geistMono(.caption))
                                     .foregroundStyle(SL.muted)
                                     .lineLimit(1)
                             }
                             if let label = project.label, !label.isEmpty {
                                 Text(label)
-                                    .font(.caption)
+                                    .font(.geist(.caption))
                                     .foregroundStyle(SL.muted)
                                     .lineLimit(1)
                             }

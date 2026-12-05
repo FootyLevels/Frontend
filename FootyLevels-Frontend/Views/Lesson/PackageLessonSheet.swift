@@ -121,11 +121,11 @@ struct PackageLessonSheet: View {
         let text = currentText
         return VStack(alignment: .leading, spacing: 3) {
             Text(text.title)
-                .font(.system(.title2, weight: .semibold))
+                .font(.geist(.title2, weight: .semibold))
                 .tracking(-0.3)
                 .foregroundStyle(SL.ink)
             Text(text.detail)
-                .font(.system(.subheadline))
+                .font(.geist(.subheadline))
                 .foregroundStyle(SL.muted)
                 .lineLimit(2)
         }
@@ -265,7 +265,7 @@ struct PackageLessonSheet: View {
                         Text("•")
                         Text(line).fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(.system(.subheadline))
+                    .font(.geist(.subheadline))
                     .foregroundStyle(SL.muted)
                 }
             }
@@ -298,15 +298,15 @@ private struct SheetRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(item.tag)
-                .font(.system(.caption, design: .monospaced))
+                .font(.geistMono(.caption))
                 .foregroundStyle(SL.muted)
                 .frame(minWidth: 52, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
-                    .font(.system(.callout, weight: .semibold))
+                    .font(.geist(.callout, weight: .semibold))
                     .foregroundStyle(SL.ink)
                 Text(item.detail)
-                    .font(.system(.subheadline))
+                    .font(.geist(.subheadline))
                     .foregroundStyle(SL.muted)
                     .lineLimit(selected ? nil : 1)
                     .fixedSize(horizontal: false, vertical: selected)
@@ -330,7 +330,7 @@ struct SheetSectionLabel: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(.system(.caption, weight: .semibold))
+            .font(.geist(.caption, weight: .semibold))
             .tracking(0.7)
             .foregroundStyle(SL.muted)
             .accessibilityAddTraits(.isHeader)
@@ -346,7 +346,7 @@ private struct RoundIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(.subheadline, weight: .semibold))
+                .font(.geist(.subheadline, weight: .semibold))
                 .foregroundStyle(SL.ink)
                 .frame(width: 44, height: 44)
                 .background(SL.raised, in: Circle())
@@ -367,10 +367,10 @@ private struct HideSheetButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: compact ? "chevron.down.2" : "chevron.down")
-                    .font(.system(.footnote, weight: .bold))
+                    .font(.geist(.footnote, weight: .bold))
                 if let label { Text(label).lineLimit(1) }
             }
-            .font(.system(.subheadline, weight: .semibold))
+            .font(.geist(.subheadline, weight: .semibold))
             .foregroundStyle(SL.ink)
             .padding(.leading, compact ? 0 : 12)
             .padding(.trailing, compact ? 0 : 16)
@@ -393,7 +393,7 @@ private struct SheetPlayButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
-                .font(.system(.title3, weight: .semibold))
+                .font(.geist(.title3, weight: .semibold))
                 .foregroundStyle(SL.onGreen)
                 .frame(width: 54, height: 54)
                 .background(SL.green, in: Circle())
@@ -412,7 +412,7 @@ private struct SpeedChip: View {
         if playback.speed != 1 {
             Button(action: action) {
                 Text("\(playback.speed.formatted())×")
-                    .font(.system(.subheadline, weight: .semibold).monospacedDigit())
+                    .font(.geist(.subheadline, weight: .semibold).monospacedDigit())
                     .foregroundStyle(SL.muted)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 40)
@@ -491,11 +491,11 @@ private struct LiveReadings: View {
                 tile("\(Int(((1 - model.weight) * 100).rounded()))%", "On standing foot")
             }
             Text("Ball \(model.ballText). Estimates from one camera.")
-                .font(.system(.footnote))
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.muted)
             if !model.hasBody {
                 Text("No 3D body in this frame: the tracker lost the player.")
-                    .font(.system(.footnote))
+                    .font(.geist(.footnote))
                     .foregroundStyle(SL.muted)
             }
         }
@@ -504,12 +504,12 @@ private struct LiveReadings: View {
     private func tile(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
-                .font(.system(.title3, weight: .medium).monospacedDigit())
+                .font(.geist(.title3, weight: .medium).monospacedDigit())
                 .foregroundStyle(SL.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(label)
-                .font(.system(.caption))
+                .font(.geist(.caption))
                 .foregroundStyle(SL.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -531,11 +531,11 @@ private struct TestSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("\(right) of \(total) right")
-                .font(.system(.title2, weight: .semibold))
+                .font(.geist(.title2, weight: .semibold))
                 .foregroundStyle(SL.ink)
             Text(right == total ? "You know the shape of the move. Take it to the pitch with the later drills."
                                 : "Revisit the moments you missed in Break it down, then try again.")
-                .font(.system(.subheadline))
+                .font(.geist(.subheadline))
                 .foregroundStyle(SL.muted)
             HStack(spacing: 8) {
                 Button("Try again", action: retry).buttonStyle(.slSecondary)

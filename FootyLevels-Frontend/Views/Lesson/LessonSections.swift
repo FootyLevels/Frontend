@@ -21,11 +21,11 @@ struct WatchSection: View {
                     } label: {
                         HStack(alignment: .top, spacing: 10) {
                             Text(String(format: "%.2f s", moment.time))
-                                .font(.system(.caption, weight: .semibold).monospacedDigit())
+                                .font(.geist(.caption, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(stepColor)
                                 .frame(minWidth: 52, alignment: .leading)
                             Text("\(Text("\(content.name). ").fontWeight(.semibold))\(watchText(moment.phase, content))")
-                                .font(.system(.footnote))
+                                .font(.geist(.footnote))
                                 .foregroundStyle(SL.ink)
                                 .multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
@@ -46,10 +46,10 @@ struct WatchSection: View {
         SectionCard {
             Eyebrow(text: "WHY THE 3D HELPS", color: SL.muted)
             Text("The 3D body is reconstructed from this video. Turn the camera, see which foot carries the weight, and follow the feet and the ball. Orange is the stepping foot, blue the front foot.")
-                .font(.system(.footnote))
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.ink)
             Text("The defender isn't reconstructed, and this fast section is the least precise part of the 3D.")
-                .font(.system(.caption))
+                .font(.geist(.caption))
                 .foregroundStyle(SL.muted)
         }
     }
@@ -107,12 +107,12 @@ struct BreakdownSection: View {
                             .font(SL.display(.body))
                             .foregroundStyle(number == nil ? SL.muted : SL.ink)
                         Text(String(format: "%.2f–%.2f s", phase.start, phase.end))
-                            .font(.system(.caption2).monospacedDigit())
+                            .font(.geist(.caption2).monospacedDigit())
                             .foregroundStyle(SL.muted)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: isOpen ? "chevron.up" : "chevron.down")
-                        .font(.system(.caption, weight: .semibold))
+                        .font(.geist(.caption, weight: .semibold))
                         .foregroundStyle(SL.muted)
                 }
                 .padding(12)
@@ -131,14 +131,14 @@ struct BreakdownSection: View {
                     if let confidence = content.confidence {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(confidence.label.uppercased())
-                                .font(.system(.caption2, weight: .semibold))
+                                .font(.geist(.caption2, weight: .semibold))
                                 .tracking(0.8)
                                 .foregroundStyle(confidence.color)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 3)
                                 .background(confidence.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
                             Text(content.confidenceWhy)
-                                .font(.system(.caption))
+                                .font(.geist(.caption))
                                 .foregroundStyle(SL.muted)
                         }
                     }
@@ -159,11 +159,11 @@ struct BreakdownSection: View {
     private func fact(_ label: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label.uppercased())
-                .font(.system(.caption2, weight: .semibold))
+                .font(.geist(.caption2, weight: .semibold))
                 .tracking(0.8)
                 .foregroundStyle(SL.muted)
             Text(text)
-                .font(.system(.footnote))
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -198,7 +198,7 @@ struct PractiseSection: View {
                 NumberBadge(text: done ? "✓" : "\(number)", filled: done, color: SL.good)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(drill.level.uppercased())
-                        .font(.system(.caption2, weight: .semibold))
+                        .font(.geist(.caption2, weight: .semibold))
                         .tracking(0.8)
                         .foregroundStyle(SL.muted)
                     Text(drill.title)
@@ -215,7 +215,7 @@ struct PractiseSection: View {
                 .accessibilityLabel("Play the model for \(drill.title)")
             }
             Text(drill.how)
-                .font(.system(.footnote))
+                .font(.geist(.footnote))
                 .foregroundStyle(SL.ink)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
@@ -223,7 +223,7 @@ struct PractiseSection: View {
                     let on = index < progress.checks.count && progress.checks[index]
                     Toggle(check, isOn: Binding(get: { on }, set: { value in store.update(drill.id) { $0.setCheck(index, value) } }))
                         .toggleStyle(CheckToggleStyle())
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .foregroundStyle(SL.ink)
                 }
             }
@@ -231,7 +231,7 @@ struct PractiseSection: View {
                 Button("+1 rep") { store.update(drill.id) { $0.reps += 1 } }
                     .buttonStyle(.slSecondary)
                 Text("\(Swift.min(progress.reps, drill.reps)) / \(drill.reps)")
-                    .font(.system(.caption).monospacedDigit())
+                    .font(.geist(.caption).monospacedDigit())
                     .foregroundStyle(SL.muted)
                 HStack(spacing: 3) {
                     ForEach(0..<drill.reps, id: \.self) { rep in
@@ -244,7 +244,7 @@ struct PractiseSection: View {
                 .accessibilityHidden(true)
                 Spacer(minLength: 0)
                 Button("Reset") { store.reset(drill.id) }
-                    .font(.system(.caption))
+                    .font(.geist(.caption))
                     .foregroundStyle(SL.muted)
             }
         }
@@ -337,7 +337,7 @@ struct TestSection: View {
             answer = id
         } label: {
             Text(text)
-                .font(.system(.subheadline))
+                .font(.geist(.subheadline))
                 .foregroundStyle(SL.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
@@ -351,7 +351,7 @@ struct TestSection: View {
 
     private func feedback(_ good: Bool, _ text: String) -> some View {
         Text(text)
-            .font(.system(.footnote))
+            .font(.geist(.footnote))
             .foregroundStyle(SL.ink)
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -444,7 +444,7 @@ struct TestSection: View {
                 ForEach(Array(picked.enumerated()), id: \.offset) { index, id in
                     let right = index < correct.count && correct[index] == id
                     Text("\(index + 1). \(OverFakeLessonContent.phase(id).name)")
-                        .font(.system(.caption, weight: .semibold))
+                        .font(.geist(.caption, weight: .semibold))
                         .foregroundStyle(right ? SL.onGreen : .white)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
@@ -455,7 +455,7 @@ struct TestSection: View {
             FlowRow(spacing: 6) {
                 ForEach(shuffled, id: \.self) { id in
                     Button(OverFakeLessonContent.phase(id).name) { picked.append(id) }
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .foregroundStyle(SL.ink)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -486,7 +486,7 @@ struct TestSection: View {
                 .foregroundStyle(SL.ink)
             ForEach(Array(results.enumerated()), id: \.offset) { _, result in
                 Label(result.name, systemImage: result.correct ? "checkmark.circle.fill" : "xmark.circle")
-                    .font(.system(.footnote))
+                    .font(.geist(.footnote))
                     .foregroundStyle(result.correct ? SL.good : SL.miss)
             }
             HStack(spacing: 8) {

@@ -13,7 +13,7 @@ struct SLActivityIndicator: View {
         Group {
             if reduceMotion {
                 Image(systemName: "hourglass")
-                    .font(.system(size: size * 0.8, weight: .medium))
+                    .font(.geist(size: size * 0.8, weight: .medium))
             } else {
                 ZStack {
                     Circle().stroke(color.opacity(0.16), lineWidth: 2)
@@ -41,9 +41,9 @@ struct SLLoadingState: View {
         HStack(alignment: .center, spacing: 14) {
             SLActivityIndicator(size: 22)
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(SL.ink)
+                Text(title).font(.geist(.subheadline, weight: .semibold)).foregroundStyle(SL.ink)
                 if let detail {
-                    Text(detail).font(.footnote).foregroundStyle(SL.muted)
+                    Text(detail).font(.geist(.footnote)).foregroundStyle(SL.muted)
                 }
             }
             Spacer(minLength: 0)
@@ -251,7 +251,7 @@ struct StatusBadge: View {
 
     var body: some View {
         Text(label)
-            .font(.caption2.weight(.semibold))
+            .font(.geist(.caption2, weight: .semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .foregroundStyle(color)
@@ -290,13 +290,13 @@ struct StageStatusOverlay: View {
         VStack(spacing: 12) {
             if isError {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.largeTitle)
+                    .font(.geist(.largeTitle))
                     .foregroundStyle(SL.errorText)
             } else {
                 SLActivityIndicator(size: 28)
             }
             Text(message)
-                .font(.subheadline)
+                .font(.geist(.subheadline))
                 .foregroundStyle(SL.muted)
                 .multilineTextAlignment(.center)
         }

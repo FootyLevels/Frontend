@@ -15,13 +15,13 @@ struct PrivateKeyframePicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("CHOOSE A POSE").font(.caption).foregroundStyle(SL.muted)
-            Text("Choose a moment, then draw a box around the full player, including hands and feet.").font(.callout)
-            Text("Source time: \((frame/30).formatted(.number.precision(.fractionLength(2)))) s").font(.callout.monospacedDigit())
+            Text("CHOOSE A POSE").font(.geist(.caption)).foregroundStyle(SL.muted)
+            Text("Choose a moment, then draw a box around the full player, including hands and feet.").font(.geist(.callout))
+            Text("Source time: \((frame/30).formatted(.number.precision(.fractionLength(2)))) s").font(.geistMono(.callout))
             Slider(value: $frame, in: 0...Double(media.frameCount-1), step: 1).accessibilityLabel("Selected pose time")
             if let image {
                 SubjectBoxCanvas(image: image, box: $box).aspectRatio(Double(media.width)/Double(media.height), contentMode: .fit)
-            } else if let error { Text(error).foregroundStyle(SL.errorText).font(.callout) }
+            } else if let error { Text(error).foregroundStyle(SL.errorText).font(.geist(.callout)) }
             else { ProgressView("Loading selected frame…") }
             HStack {
                 Button("Use full frame") { box = [0,0,1,1] }.buttonStyle(.slSecondary)
@@ -30,7 +30,7 @@ struct PrivateKeyframePicker: View {
                 }.buttonStyle(.slPrimary).disabled(!canGenerate || image == nil || !CloudKeyframeSelection.validBox(box))
             }
             Text("Draw a tight box when other players are visible. This creates a static pose, not a motion clip.")
-                .font(.footnote).foregroundStyle(SL.muted)
+                .font(.geist(.footnote)).foregroundStyle(SL.muted)
         }
         .task(id: Int(frame)) { await loadFrame(Int(frame)) }
         .onDisappear { image = nil }

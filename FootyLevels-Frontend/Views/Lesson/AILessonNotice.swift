@@ -21,7 +21,7 @@ struct AILessonNotice: View {
         } label: {
             Label("AI", systemImage: "sparkles")
                 .labelStyle(.titleAndIcon)
-                .font(.caption.weight(.semibold))
+                .font(.geist(.caption, weight: .semibold))
                 .foregroundStyle(.primary)
         }
         .tint(.primary)

@@ -31,7 +31,7 @@ struct ProjectDetailView: View {
                 VStack(spacing: 12) {
                     ProgressView()
                     Text("Opening your workspace…")
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .foregroundStyle(SL.muted)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -157,7 +157,7 @@ struct ProjectDetailView: View {
         .overlay(alignment: .bottom) {
             if viewModel.isSubmitting {
                 Label("Working on your video…", systemImage: "hourglass")
-                    .font(.system(.footnote))
+                    .font(.geist(.footnote))
                     .foregroundStyle(SL.onGreen)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 13)
@@ -171,7 +171,7 @@ struct ProjectDetailView: View {
     private func heading(_ project: SkillLabProject) -> some View {
         HStack(spacing: 12) {
             Text(String(format: "%02d", projectNumber))
-                .font(.system(.caption, weight: .semibold))
+                .font(.geist(.caption, weight: .semibold))
                 .foregroundStyle(SL.ink)
                 .scaledFrame(width: 38, relativeTo: .caption)
                 .background(SL.iconTile, in: Circle())
@@ -184,14 +184,14 @@ struct ProjectDetailView: View {
                     .lineLimit(1)
                 Text(String(format: "%.1f SEC  ·  %.0f FPS  ·  %d KEY FRAMES",
                             project.video.duration, project.video.fps, project.frames.count))
-                    .font(.system(.caption2, weight: .medium))
+                    .font(.geist(.caption2, weight: .medium))
                     .tracking(1.1)
                     .foregroundStyle(SL.muted)
             }
             Spacer()
             Label(viewModel.isSample ? "Included example" : "Saved on server",
                   systemImage: viewModel.isSample ? "shippingbox" : "checkmark.circle")
-                .font(.system(.caption2))
+                .font(.geist(.caption2))
                 .foregroundStyle(SL.muted)
                 .labelStyle(.iconOnly)
                 .accessibilityLabel(viewModel.isSample ? "Included example" : "Saved on server")
@@ -211,7 +211,7 @@ struct ProjectDetailView: View {
             }
             .accessibilityLabel("Dismiss error")
         }
-        .font(.system(.footnote))
+        .font(.geist(.footnote))
         .foregroundStyle(SL.errorText)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -226,7 +226,7 @@ struct ProjectDetailView: View {
                         viewModel.mode = mode
                     } label: {
                         Text(mode.rawValue)
-                            .font(.system(.footnote, weight: viewModel.mode == mode ? .semibold : .regular))
+                            .font(.geist(.footnote, weight: viewModel.mode == mode ? .semibold : .regular))
                             .foregroundStyle(viewModel.mode == mode ? SL.onGreen : SL.modeText)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
@@ -244,7 +244,7 @@ struct ProjectDetailView: View {
 
             Text(viewModel.mode == .motion ? "Player + football · synchronized playback"
                                            : "Freeze a moment. Explore every angle.")
-                .font(.system(.caption2))
+                .font(.geist(.caption2))
                 .foregroundStyle(SL.muted)
         }
     }

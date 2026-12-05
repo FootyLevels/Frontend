@@ -46,9 +46,9 @@ private struct PathNode: View {
                     ZStack {
                         Circle().fill(fill)
                         if step.state == .done {
-                            Image(systemName: "checkmark").font(.system(.footnote, weight: .bold))
+                            Image(systemName: "checkmark").font(.geist(.footnote, weight: .bold))
                         } else {
-                            Text("\(number)").font(.system(.footnote, weight: .bold)).monospacedDigit()
+                            Text("\(number)").font(.geist(.footnote, weight: .bold)).monospacedDigit()
                         }
                     }
                     .foregroundStyle(ink)
@@ -59,13 +59,13 @@ private struct PathNode: View {
                     }
                 }
                 Text(step.item.title)
-                    .font(.system(.footnote, weight: .semibold))
+                    .font(.geist(.footnote, weight: .semibold))
                     .foregroundStyle(SL.ink)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .padding(.trailing, 10)
                 Text(caption)
-                    .font(.system(.caption2))
+                    .font(.geist(.caption2))
                     .foregroundStyle(step.state == .next ? SL.tint : SL.muted)
                     .lineLimit(2)
                     .padding(.trailing, 10)
@@ -149,18 +149,18 @@ private struct CollectionCard: View {
                 .frame(width: width, height: width * 0.5)
                 .overlay(alignment: .bottomLeading) {
                     Label("\(resolved.items.count) lessons", systemImage: "square.stack")
-                        .font(.system(.caption, weight: .semibold))
+                        .font(.geist(.caption, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .slGlass(radius: 14)
                         .padding(8)
                 }
             Text(resolved.collection.title)
-                .font(.system(.callout, weight: .semibold))
+                .font(.geist(.callout, weight: .semibold))
                 .foregroundStyle(SL.ink)
             if let subtitle = resolved.collection.subtitle {
                 Text(subtitle)
-                    .font(.system(.footnote))
+                    .font(.geist(.footnote))
                     .foregroundStyle(SL.muted)
                     .lineLimit(2)
             }
@@ -180,7 +180,7 @@ struct CollectionView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if let subtitle = resolved.collection.subtitle {
-                    Text(subtitle).font(.system(.subheadline)).foregroundStyle(SL.muted)
+                    Text(subtitle).font(.geist(.subheadline)).foregroundStyle(SL.muted)
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(resolved.items.enumerated()), id: \.element.id) { index, item in
@@ -216,17 +216,17 @@ struct MatchupCard: View {
                         CatalogLink(item: counter) {
                             HStack(spacing: 12) {
                                 Image(systemName: catalog.taxonomy.role(counter.catalog?.role ?? "")?.symbol ?? "figure.soccer")
-                                    .font(.system(.callout, weight: .semibold))
+                                    .font(.geist(.callout, weight: .semibold))
                                     .foregroundStyle(SL.iconTileText)
                                     .scaledFrame(width: 40, relativeTo: .callout)
                                     .background(SL.iconTile, in: RoundedRectangle(cornerRadius: 12))
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(counter.title)
-                                        .font(.system(.callout, weight: .semibold))
+                                        .font(.geist(.callout, weight: .semibold))
                                         .foregroundStyle(SL.ink)
                                     Text(counter.subtitle)
-                                        .font(.system(.footnote))
+                                        .font(.geist(.footnote))
                                         .foregroundStyle(SL.muted)
                                         .lineLimit(2)
                                 }
@@ -235,7 +235,7 @@ struct MatchupCard: View {
                                     ComingSoonTag()
                                 } else {
                                     Image(systemName: "chevron.right")
-                                        .font(.system(.footnote, weight: .semibold))
+                                        .font(.geist(.footnote, weight: .semibold))
                                         .foregroundStyle(SL.muted)
                                         .accessibilityHidden(true)
                                 }
@@ -248,7 +248,7 @@ struct MatchupCard: View {
                         }
                     }
                     Text("Practise it with a partner: one of you plays each side.")
-                        .font(.system(.footnote))
+                        .font(.geist(.footnote))
                         .foregroundStyle(SL.muted)
                 }
                 .padding(.top, 18)
