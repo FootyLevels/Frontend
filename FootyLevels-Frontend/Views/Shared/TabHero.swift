@@ -98,7 +98,7 @@ struct TabHero<Actions: View, Accessory: View>: View {
                 .clipped()
                 LinearGradient(colors: [.black.opacity(colorScheme == .dark ? 0.5 : 0.35), .clear],
                                startPoint: .top, endPoint: .center)
-                LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .center, endPoint: .bottom)
+                LinearGradient(colors: [.clear, SL.heroShade.opacity(0.92)], startPoint: .center, endPoint: .bottom)
             }
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 36, bottomTrailingRadius: 36))
             .accessibilityHidden(true)
@@ -112,6 +112,12 @@ extension TabHero where Accessory == EmptyView {
         self.init(eyebrow: eyebrow, title: title, subtitle: subtitle, image: image, appState: appState,
                   topInset: topInset, height: height, actions: actions, accessory: { EmptyView() })
     }
+}
+
+extension SL {
+    /// Where every hero fades to behind its headline: a very dark olive rather than black,
+    /// so all four tabs share the brand's colour while the photos keep their own.
+    static let heroShade = Color(hex: "121A0A")
 }
 
 // MARK: - Hero actions

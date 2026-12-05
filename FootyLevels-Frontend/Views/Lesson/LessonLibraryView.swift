@@ -242,7 +242,7 @@ private struct LearnHero: View {
                 // Keep the brand mark, practise card and status bar legible over the top of the hero.
                 LinearGradient(colors: [.black.opacity(colorScheme == .dark ? 0.45 : 0.28), .clear],
                                startPoint: .top, endPoint: .center)
-                LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                LinearGradient(colors: [.clear, SL.heroShade.opacity(0.92)], startPoint: .center, endPoint: .bottom)
             }
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 36, bottomTrailingRadius: 36))
         }
