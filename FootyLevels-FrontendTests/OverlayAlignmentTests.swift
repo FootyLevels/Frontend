@@ -143,11 +143,4 @@ struct OverlayAlignmentTests {
         #expect(sequence.sample(at: 99) == .init(index: 3, next: 3, blend: 0))
         #expect(sequence.sample(at: .nan)?.index == 0)
     }
-
-    @MainActor
-    @Test func bsTimeIsAsShiftedAndHeldAtItsEnds() {
-        #expect(ComparisonModel.secondTime(forFirst: 2, offset: 0.5, secondDuration: 3) == 2.5)
-        #expect(ComparisonModel.secondTime(forFirst: 2, offset: 1.5, secondDuration: 3) == 3)
-        #expect(ComparisonModel.secondTime(forFirst: 0.2, offset: -1, secondDuration: 3) == 0)
-    }
 }

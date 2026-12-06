@@ -4,19 +4,17 @@ import Observation
 import RealityKit
 import UIKit
 
-/// Two clips' bodies compared on one clock — A in blue, B in orange — either
-/// overlaid in one scene with B moved onto A's center of mass, or side by side
-/// in two scenes.
+/// Two clips' bodies compared in 3D — A in blue, B in orange — either
+/// overlaid in one scene with B moved onto A's center of mass, or side by side.
 ///
-/// A's video is the clock, as in the motion inspector. B follows it shifted by
-/// `offset` — in 3D and on its own video — so lining up two attempts is one
-/// slider. Each layout keeps its own pair of bodies, so switching never moves
-/// a live mesh between 3D views; only the visible pair is updated each frame,
-/// and the motion itself is loaded once and shared. Nothing here scores or
-/// judges either movement.
-///
-/// The iOS Simulator draws only the first RealityView on screen, so side by
-/// side B's stage stays frozen there; check that layout on a device.
+/// Each clip keeps its own clock: its video plays, pauses and scrubs on its
+/// own, and its body follows it, so two attempts are lined up by scrubbing
+/// each one to the moment to compare. Both layouts draw into a single
+/// RealityView — side by side, the two bodies stand apart in one scene and
+/// turn in place together — because two live RealityViews don't reliably both
+/// redraw. Each layout keeps its own pair of bodies, so switching never moves a
+/// live mesh between scenes, and the motion itself is loaded once and shared.
+/// Nothing here scores or judges either movement.
 @MainActor
 @Observable
 final class ComparisonModel {
@@ -42,6 +40,8 @@ final class ComparisonModel {
 
     /// A transparency of 1 would hide a body completely.
     static let maxTransparency = 0.9
+    /// Meters between the two bodies' centers side by side.
+    static let sideSpacing: Float = 1.5
 
     let firstSelection: OverlaySelection
     let secondSelection: OverlaySelection
@@ -49,18 +49,17 @@ final class ComparisonModel {
     var firstTitle: String { firstSelection.title }
     var secondTitle: String { secondSelection.title }
 
-    /// A's video, and the clock for everything else.
+    /// A's video and clock.
     private(set) var playback: PlaybackController
-    /// B's video, kept on A's clock by `syncSecondVideo`.
-    private(set) var secondVideo: AVPlayer
+    /// B's video and clock, independent of A's.
+    private(set) var secondPlayback: PlaybackController
 
     var state: LoadState = .loading("Loading both motions…")
     private(set) var layout: Layout = .overlay
-    /// Both bodies in one scene.
+    /// Both bodies in one scene, overlaid.
     private(set) var overlayRoot: Entity?
-    /// One body each, built the first time side by side is shown.
-    private(set) var firstRoot: Entity?
-    private(set) var secondRoot: Entity?
+    /// Both bodies in one scene, side by side; built the first time it's shown.
+    private(set) var sideRoot: Entity?
     var angle: CameraAngle = .source
     /// A's frame, for the stage label.
     var currentFrame = 0
@@ -70,35 +69,29 @@ final class ComparisonModel {
     /// Overlay only; side by side, both bodies are solid. 0 is solid.
     var firstTransparency = 0.1 { didSet { applyTransparency() } }
     var secondTransparency = 0.45 { didSet { applyTransparency() } }
-    /// Seconds added to A's time to find B's: positive shows B further into its clip.
-    var offset = 0.0 { didSet { redraw() } }
     /// Degrees B is turned about the vertical axis through its center of mass.
-    var turn = 0.0 { didSet { redraw() } }
+    var turn = 0.0 { didSet { place() } }
     /// Overlay only: pins B's center of mass to A's in every frame.
-    var locksCenterOfMass = true { didSet { redraw() } }
-    var follow = true { didSet { redraw() } }
-    /// Side by side only: orbiting or zooming one stage moves the other too.
-    var linksCameras = true { didSet { if linksCameras { secondCamera.match(firstCamera) } } }
-
-    private var firstDuration: Double
-    private var secondDuration: Double
-    private var secondFps: Double
+    var locksCenterOfMass = true { didSet { place() } }
+    var follow = true { didSet { place() } }
 
     @ObservationIgnored let camera = OrbitCamera()
-    @ObservationIgnored let firstCamera = OrbitCamera()
-    @ObservationIgnored let secondCamera = OrbitCamera()
+    /// Side by side: stays facing the pair and turns each body in place instead.
+    @ObservationIgnored let sideCamera = OrbitCamera()
     @ObservationIgnored private var clips: (first: ComparisonMotionClip, second: ComparisonMotionClip)?
     @ObservationIgnored private var overlayBodies: (first: AnimatedBodyMesh, second: AnimatedBodyMesh)?
     /// Built the first time side by side is shown.
     @ObservationIgnored private var sideBodies: (first: AnimatedBodyMesh, second: AnimatedBodyMesh)?
-    /// The last known centers, so a body's stage holds still while it has no pose.
+    /// Side by side: each body's turntable, and inside it the body moved onto the turntable's center.
+    @ObservationIgnored private var sideSlots: (first: (turntable: Entity, content: Entity),
+                                                second: (turntable: Entity, content: Entity))?
+    /// The last known centers, so a body holds still while it has no pose.
     @ObservationIgnored private var firstCenter: SIMD3<Float>?
     @ObservationIgnored private var secondCenter: SIMD3<Float>?
     @ObservationIgnored private var started = false
-    @ObservationIgnored private var sideStages: Task<(Entity, Entity), Never>?
-    @ObservationIgnored private var lastSecondSeek = -1.0
-    @ObservationIgnored private var timeObserver: Any?
-    @ObservationIgnored private var streaming: [Task<Void, Never>] = []
+    @ObservationIgnored private var sideStage: Task<Entity, Never>?
+    @ObservationIgnored private var timeObservers: [(player: AVPlayer, token: Any)] = []
+    @ObservationIgnored private var background: [Task<Void, Never>] = []
 
     convenience init(first: SkillLabProject, second: SkillLabProject) throws {
         try self.init(first: .local(first), second: .local(second))
@@ -107,50 +100,21 @@ final class ComparisonModel {
     init(first: OverlaySelection, second: OverlaySelection) throws {
         self.firstSelection = first
         self.secondSelection = second
-
-        let client = SkillLabClient.shared
-        switch first {
-        case .local(let project):
-            firstDuration = project.video.duration
-            playback = PlaybackController(url: try client.url(for: project.video.url), duration: project.video.duration)
-        case .cloud(let project, _):
-            let initialDuration = project.preparedMedia?.duration ?? 1
-            firstDuration = initialDuration
-            playback = PlaybackController(url: URL(fileURLWithPath: "/dev/null"), duration: initialDuration)
-        }
-
-        switch second {
-        case .local(let project):
-            secondDuration = project.video.duration
-            secondFps = project.video.fps
-            secondVideo = AVPlayer(url: try client.url(for: project.video.url))
-        case .cloud(let project, _):
-            secondDuration = project.preparedMedia?.duration ?? 1
-            secondFps = project.preparedMedia?.fps ?? 30
-            secondVideo = AVPlayer()
-        }
-
-        secondVideo.isMuted = true
-        secondVideo.actionAtItemEnd = .pause
-        // Required by `setRate(_:time:atHostTime:)`, which starts B in step with A.
-        secondVideo.automaticallyWaitsToMinimizeStalling = false
+        playback = try Self.makePlayback(first)
+        secondPlayback = try Self.makePlayback(second)
     }
 
-    // MARK: - Time
-
-    /// Where B is in its own clip when A is at `time`, held at its ends.
-    static func secondTime(forFirst time: Double, offset: Double, secondDuration: Double) -> Double {
-        Swift.min(Swift.max(time + offset, 0), Swift.max(secondDuration, 0))
-    }
-
-    /// Enough shift either way to line up any moment of A with any moment of B.
-    var offsetRange: ClosedRange<Double> { -firstDuration...Swift.max(secondDuration, 0.01) }
-
-    /// Moves B by whole frames, for fine alignment.
-    func nudgeOffset(frames: Int) {
-        let fps = clips?.second.sequence.fps ?? secondFps
-        offset = Swift.min(Swift.max(offset + Double(frames) / Swift.max(fps, 1), offsetRange.lowerBound),
-                           offsetRange.upperBound)
+    /// A cloud clip's video URL is only known once its motion has loaded, so
+    /// it starts on a placeholder that `load()` replaces.
+    private static func makePlayback(_ selection: OverlaySelection) throws -> PlaybackController {
+        switch selection {
+        case .local(let project):
+            return PlaybackController(url: try SkillLabClient.shared.url(for: project.video.url),
+                                      duration: project.video.duration)
+        case .cloud(let project, _):
+            return PlaybackController(url: URL(fileURLWithPath: "/dev/null"),
+                                      duration: project.preparedMedia?.duration ?? 1)
+        }
     }
 
     // MARK: - Loading
@@ -164,15 +128,13 @@ final class ComparisonModel {
             let loadedFirst = try await loadFirst
             let loadedSecond = try await loadSecond
 
-            if let firstURL = loadedFirst.videoURL {
+            if let url = loadedFirst.videoURL {
                 playback.teardown()
-                firstDuration = loadedFirst.clip.sequence.duration
-                playback = PlaybackController(url: firstURL, duration: firstDuration)
+                playback = PlaybackController(url: url, duration: loadedFirst.clip.sequence.duration)
             }
-            if let secondURL = loadedSecond.videoURL {
-                secondDuration = loadedSecond.clip.sequence.duration
-                secondFps = loadedSecond.clip.sequence.fps
-                secondVideo.replaceCurrentItem(with: AVPlayerItem(url: secondURL))
+            if let url = loadedSecond.videoURL {
+                secondPlayback.teardown()
+                secondPlayback = PlaybackController(url: url, duration: loadedSecond.clip.sequence.duration)
             }
 
             let clips = (first: loadedFirst.clip, second: loadedSecond.clip)
@@ -181,10 +143,16 @@ final class ComparisonModel {
             overlayBodies = bodies
             applyTransparency()
 
-            // Fetch the rest of both clips while the scene is being built.
-            streaming = [clips.first, clips.second].map { clip in
+            // Fetch the rest of both clips, and work out every frame's center
+            // off the main thread, while the scene is being built.
+            background = [clips.first, clips.second].map { clip in
                 Task { [weak self] in
-                    await clip.loadRemainingChunks { self?.redraw() }
+                    await clip.fillCenters()
+                    await clip.loadRemainingChunks {
+                        self?.redraw()
+                        Task { await clip.fillCenters() }
+                    }
+                    await clip.fillCenters()
                 }
             }
 
@@ -193,8 +161,10 @@ final class ComparisonModel {
                                                      floorCenter: Self.floorCenter(clips.first),
                                                      floorSize: Self.floorSize(clips.first))
             overlayRoot = stage.root
-            for (orbit, distance) in [(camera, Float(4.1)), (firstCamera, 4.6), (secondCamera, 4.6)] {
-                orbit.homeDistance = distance
+            camera.homeDistance = 4.1
+            sideCamera.homeDistance = 5.4
+            sideCamera.fixedYaw = 0
+            for orbit in [camera, sideCamera] {
                 orbit.distanceRange = 0.7...25
                 orbit.show(.source)
             }
@@ -263,51 +233,72 @@ final class ComparisonModel {
 
     // MARK: - Layout
 
-    /// Shows `layout`, building the side-by-side scenes and their bodies the
-    /// first time they're needed.
+    /// Shows `layout`, building the side-by-side scene and its bodies the
+    /// first time it's needed.
     func setLayout(_ layout: Layout) async {
         guard let clips else {
             self.layout = layout
             return
         }
-        if layout == .sideBySide, sideStages == nil {
-            sideStages = Task {
-                guard let bodies = try? makeBodies(clips, names: ("side-first", "side-second")) else {
-                    return (Entity(), Entity())
-                }
-                sideBodies = bodies
-                let first = await StageBuilder.makeStage(content: [bodies.first.entity],
-                                                         floorCenter: Self.floorCenter(clips.first),
-                                                         floorSize: Self.floorSize(clips.first))
-                let second = await StageBuilder.makeStage(content: [bodies.second.entity],
-                                                          floorCenter: Self.floorCenter(clips.second),
-                                                          floorSize: Self.floorSize(clips.second))
-                firstCamera.show(angle)
-                secondCamera.show(angle)
-                return (first.root, second.root)
-            }
+        if layout == .sideBySide, sideStage == nil {
+            sideStage = Task { await makeSideStage(clips) }
+        }
+        if layout == .sideBySide, let root = await sideStage?.value {
+            sideRoot = root
         }
         self.layout = layout
-        if layout == .sideBySide, let roots = await sideStages?.value {
-            firstRoot = roots.0
-            secondRoot = roots.1
-        }
         redraw()
+    }
+
+    /// One scene with a turntable for each body, A on the left and B on the
+    /// right. Orbiting turns both turntables rather than moving the camera, so
+    /// each body is seen from the same direction however far apart they stand.
+    private func makeSideStage(_ clips: (first: ComparisonMotionClip, second: ComparisonMotionClip)) async -> Entity {
+        guard let bodies = try? makeBodies(clips, names: ("side-first", "side-second")) else { return Entity() }
+        sideBodies = bodies
+        func slot(_ body: AnimatedBodyMesh, x: Float, name: String) -> (turntable: Entity, content: Entity) {
+            let turntable = Entity()
+            turntable.name = name
+            turntable.position = [x, 0, 0]
+            let content = Entity()
+            content.addChild(body.entity)
+            turntable.addChild(content)
+            return (turntable, content)
+        }
+        let first = slot(bodies.first, x: -Self.sideSpacing / 2, name: "side-slot-first")
+        let second = slot(bodies.second, x: Self.sideSpacing / 2, name: "side-slot-second")
+        sideSlots = (first, second)
+        let stage = await StageBuilder.makeStage(content: [first.turntable, second.turntable],
+                                                 floorCenter: .zero, floorSize: 8)
+        sideCamera.target = [0, 0.9, 0]
+        sideCamera.onTurn = { [weak self] turn in self?.turnSlots(by: turn) }
+        return stage.root
+    }
+
+    private func turnSlots(by turn: Float) {
+        guard let sideSlots else { return }
+        // Seeing a body from `turn` round is the same as turning it the other way.
+        let rotation = simd_quatf(angle: -turn, axis: [0, 1, 0])
+        sideSlots.first.turntable.orientation = rotation
+        sideSlots.second.turntable.orientation = rotation
     }
 
     // MARK: - Controls
 
     func show(_ angle: CameraAngle) {
         self.angle = angle
-        for orbit in [camera, firstCamera, secondCamera] {
+        for orbit in [camera, sideCamera] {
             orbit.show(angle)
         }
     }
 
-    /// Called after a gesture moved one side-by-side camera.
-    func cameraMoved(_ moved: OrbitCamera) {
-        guard linksCameras else { return }
-        (moved === firstCamera ? secondCamera : firstCamera).match(moved)
+    /// Plays both clips if either is paused, otherwise pauses both.
+    func toggleBoth() {
+        if playback.isPlaying && secondPlayback.isPlaying {
+            pause()
+        } else {
+            for clock in [playback, secondPlayback] where !clock.isPlaying { clock.togglePlayback() }
+        }
     }
 
     /// Turns B to face the way A faces in the current frame.
@@ -322,7 +313,7 @@ final class ComparisonModel {
 
     var canMatchFacing: Bool { state == .ready && !firstMissing && !secondMissing }
 
-    /// Overlay bodies only: side by side, each body is alone in its stage and solid.
+    /// Overlay bodies only: side by side, each body is solid.
     private func applyTransparency() {
         guard let bodies = overlayBodies else { return }
         for (body, transparency) in [(bodies.first, firstTransparency), (bodies.second, secondTransparency)] {
@@ -333,59 +324,77 @@ final class ComparisonModel {
 
     // MARK: - Playback
 
+    /// Each body follows its own video: playing, scrubbing or seeking it.
     private func observePlayback() {
         let interval = CMTime(value: 1, timescale: 60)
-        timeObserver = playback.player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.render(time: time.seconds)
-                self.syncSecondVideo(firstTime: time.seconds)
+        for (player, isFirst) in [(playback.player, true), (secondPlayback.player, false)] {
+            let token = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if isFirst { self.renderFirst(time: time.seconds) } else { self.renderSecond(time: time.seconds) }
+                    self.place()
+                }
             }
+            timeObservers.append((player, token))
         }
     }
 
-    /// Redraws the current moment after a control changed.
-    private func redraw() {
-        let time = playback.player.currentTime().seconds
-        render(time: time)
-        syncSecondVideo(firstTime: time)
+    /// Redraws both bodies at their clocks' current times, e.g. after a seek
+    /// or a control changed.
+    func redraw() {
+        renderFirst(time: playback.currentTime)
+        renderSecond(time: secondPlayback.currentTime)
+        place()
     }
 
-    private func render(time: Double) {
+    private func renderFirst(time: Double) {
         guard let clips, let bodies else { return }
-        let firstTime = time.isFinite ? time : 0
-        let firstSample = clips.first.sequence.sample(at: firstTime)
-        let secondSample = clips.second.sequence.sample(
-            at: Self.secondTime(forFirst: firstTime, offset: offset, secondDuration: secondDuration))
+        let sample = clips.first.sequence.sample(at: time.isFinite ? time : 0)
+        let shown = show(bodies.first, clip: clips.first, sample: sample)
+        if let index = sample?.index, index != currentFrame { currentFrame = index }
+        let missing = sample.map { !clips.first.sequence.frames[$0.index].valid } ?? true
+        if missing != firstMissing { firstMissing = missing }
+        if shown, let sample, let center = clips.first.center(at: sample) { firstCenter = center }
+    }
 
-        let firstShown = show(bodies.first, clip: clips.first, sample: firstSample)
-        let secondShown = show(bodies.second, clip: clips.second, sample: secondSample)
+    private func renderSecond(time: Double) {
+        guard let clips, let bodies else { return }
+        let sample = clips.second.sequence.sample(at: time.isFinite ? time : 0)
+        let shown = show(bodies.second, clip: clips.second, sample: sample)
+        let missing = sample.map { !clips.second.sequence.frames[$0.index].valid } ?? true
+        if missing != secondMissing { secondMissing = missing }
+        if shown, let sample, let center = clips.second.center(at: sample) { secondCenter = center }
+    }
 
-        if let index = firstSample?.index, index != currentFrame { currentFrame = index }
-        let firstMissing = firstSample.map { !clips.first.sequence.frames[$0.index].valid } ?? true
-        let secondMissing = secondSample.map { !clips.second.sequence.frames[$0.index].valid } ?? true
-        if firstMissing != self.firstMissing { self.firstMissing = firstMissing }
-        if secondMissing != self.secondMissing { self.secondMissing = secondMissing }
-
-        if firstShown {
-            firstCenter = center(of: bodies.first, in: clips.first)
-        }
-        if secondShown {
-            let center = center(of: bodies.second, in: clips.second)
-            secondCenter = center
-            // Overlaid, B can be moved onto A; side by side it only turns in place.
-            let target = layout == .overlay && locksCenterOfMass ? (firstCenter ?? center) : center
-            bodies.second.entity.transform = OverlayAlignment.transform(moving: center, onto: target,
-                                                                        yaw: Float(turn * .pi / 180))
-        }
-
-        guard follow else { return }
+    /// Positions the bodies and the camera from the latest centers. Cheap:
+    /// transforms only, so it runs whenever either body moves.
+    private func place() {
+        guard let bodies else { return }
+        let yaw = Float(turn * .pi / 180)
         switch layout {
         case .overlay:
-            if let firstCenter { camera.track(firstCenter, smoothing: 1) }
+            if let secondCenter {
+                // B can be moved onto A, and always turns about its own center.
+                let target = locksCenterOfMass ? (firstCenter ?? secondCenter) : secondCenter
+                bodies.second.entity.transform = OverlayAlignment.transform(moving: secondCenter, onto: target, yaw: yaw)
+            }
+            if follow, let firstCenter { camera.track(firstCenter, smoothing: 1) }
         case .sideBySide:
-            if let firstCenter { firstCamera.track(firstCenter, smoothing: 1) }
-            if let secondCenter { secondCamera.track(secondCenter, smoothing: 1) }
+            guard let clips, let sideSlots else { return }
+            if let secondCenter {
+                bodies.second.entity.transform = OverlayAlignment.transform(moving: secondCenter, onto: secondCenter, yaw: yaw)
+            }
+            // Following, each body stays on its turntable's center; otherwise it
+            // moves about it as it was filmed.
+            for (content, center, clip) in [(sideSlots.first.content, firstCenter, clips.first),
+                                            (sideSlots.second.content, secondCenter, clips.second)] {
+                let anchor = follow ? (center ?? Self.floorCenter(clip)) : Self.floorCenter(clip)
+                content.position = [-anchor.x, 0, -anchor.z]
+            }
+            let heights = [firstCenter, secondCenter].compactMap { $0?.y }
+            if follow, !heights.isEmpty {
+                sideCamera.track([0, heights.reduce(0, +) / Float(heights.count), 0], smoothing: 1)
+            }
         }
     }
 
@@ -405,51 +414,20 @@ final class ComparisonModel {
         OverlayAlignment.centerOfMass(positions: body.positions, indices: clip.indices)
     }
 
-    /// Keeps B's video on A's clock, shifted by `offset`.
-    ///
-    /// While A plays, B is started at the matching time on the system clock,
-    /// and restarted only when the rate changes or it drifts noticeably —
-    /// seeking a playing video every tick stutters and can crash AVFoundation.
-    /// While A is paused, or B is held at one of its ends, B is parked on the
-    /// exact frame.
-    private func syncSecondVideo(firstTime: Double) {
-        let time = firstTime.isFinite ? firstTime : 0
-        let target = Self.secondTime(forFirst: time, offset: offset, secondDuration: secondDuration)
-        let rate = playback.player.rate
-        let insideClip = time + offset > 0 && time + offset < secondDuration - 0.02
-
-        if rate != 0, insideClip {
-            let drift = abs(secondVideo.currentTime().seconds - target)
-            if secondVideo.rate != rate || drift > 0.2 {
-                lastSecondSeek = target
-                secondVideo.setRate(rate, time: CMTime(seconds: target, preferredTimescale: 600),
-                                    atHostTime: CMClockGetTime(CMClockGetHostTimeClock()))
-            }
-        } else {
-            if secondVideo.rate != 0 { secondVideo.pause() }
-            if abs(lastSecondSeek - target) > 0.5 / 60 {
-                lastSecondSeek = target
-                secondVideo.seek(to: CMTime(seconds: target, preferredTimescale: 600),
-                                 toleranceBefore: .zero, toleranceAfter: .zero)
-            }
-        }
-    }
-
     /// Stops both videos without releasing anything, e.g. on a tab switch.
     func pause() {
         playback.pause()
-        secondVideo.pause()
+        secondPlayback.pause()
     }
 
     func teardown() {
-        streaming.forEach { $0.cancel() }
-        sideStages?.cancel()
-        if let timeObserver {
-            playback.player.removeTimeObserver(timeObserver)
-            self.timeObserver = nil
-        }
+        background.forEach { $0.cancel() }
+        sideStage?.cancel()
+        sideCamera.onTurn = nil
+        for (player, token) in timeObservers { player.removeTimeObserver(token) }
+        timeObservers = []
         playback.teardown()
-        secondVideo.pause()
+        secondPlayback.teardown()
         clips?.first.close()
         clips?.second.close()
         clips = nil
@@ -467,6 +445,10 @@ private final class ComparisonMotionClip {
     private let privateSource: PrivateMotionAssetSource?
     private var chunks: [Int: [UInt16]] = [:]
     private let chunkForFrame: [Int]
+    /// Each frame's center of mass. A frame's pose never changes, so its center
+    /// is worked out once rather than integrated over every triangle each tick.
+    private var centers: [Int: SIMD3<Float>] = [:]
+    private var fillingCenters = false
 
     init(motionClip: MotionClip) {
         self.motionClip = motionClip
@@ -510,6 +492,65 @@ private final class ComparisonMotionClip {
         let chunkIndex = chunkForFrame[frame]
         guard let values = chunks[chunkIndex] else { return nil }
         return .init(values: values, offset: (frame - sequence.chunks[chunkIndex].start) * sequence.vertexCount * 3)
+    }
+
+    /// The center of mass of the pose drawn for `sample`, blended like the mesh.
+    func center(at sample: MotionSequence.Sample) -> SIMD3<Float>? {
+        guard let from = center(ofFrame: sample.index) else { return nil }
+        guard sample.blend > 0, let to = center(ofFrame: sample.next) else { return from }
+        return from + (to - from) * sample.blend
+    }
+
+    private func center(ofFrame frame: Int) -> SIMD3<Float>? {
+        if let cached = centers[frame] { return cached }
+        guard let pose = pose(frame) else { return nil }
+        let count = sequence.vertexCount
+        guard pose.offset >= 0, pose.offset + count * 3 <= pose.values.count else { return nil }
+        let low = sequence.lowerBound, step = sequence.extent / 65535
+        let positions = pose.values.withUnsafeBufferPointer { v in
+            (0..<count).map { i in
+                let o = pose.offset + i * 3
+                return low + SIMD3(Float(v[o]), Float(v[o + 1]), Float(v[o + 2])) * step
+            }
+        }
+        let center = OverlayAlignment.centerOfMass(positions: positions, indices: indices)
+        centers[frame] = center
+        return center
+    }
+
+    /// Works out every loaded frame's center off the main thread, so playback
+    /// never stops to integrate a mesh. Frames whose chunk hasn't arrived yet
+    /// are picked up by a later call.
+    func fillCenters() async {
+        guard !fillingCenters else { return }
+        fillingCenters = true
+        defer { fillingCenters = false }
+        let jobs: [(frame: Int, values: [UInt16], offset: Int)] = (0..<sequence.frameCount).compactMap { frame in
+            guard centers[frame] == nil, sequence.frames[frame].valid, let pose = pose(frame) else { return nil }
+            return (frame, pose.values, pose.offset)
+        }
+        guard !jobs.isEmpty else { return }
+        let count = sequence.vertexCount, low = sequence.lowerBound, step = sequence.extent / 65535
+        let indices = indices
+        let found = await Task.detached(priority: .utility) { () -> [Int: SIMD3<Float>] in
+            var found: [Int: SIMD3<Float>] = [:]
+            var positions = [SIMD3<Float>](repeating: .zero, count: count)
+            for job in jobs {
+                if Task.isCancelled { break }
+                guard job.offset >= 0, job.offset + count * 3 <= job.values.count else { continue }
+                job.values.withUnsafeBufferPointer { v in
+                    positions.withUnsafeMutableBufferPointer { p in
+                        for i in 0..<count {
+                            let o = job.offset + i * 3
+                            p[i] = low + SIMD3(Float(v[o]), Float(v[o + 1]), Float(v[o + 2])) * step
+                        }
+                    }
+                }
+                found[job.frame] = OverlayAlignment.centerOfMass(positions: positions, indices: indices)
+            }
+            return found
+        }.value
+        centers.merge(found) { current, _ in current }
     }
 
     func loadRemainingChunks(onChunk: @escaping @MainActor () -> Void) async {

@@ -508,6 +508,12 @@ final class OrbitCamera {
     /// Where a preset puts the camera; also what "reset" returns to.
     var homeDistance: Float = 4.1
 
+    /// When set, the camera stays at this yaw and `onTurn` gets the orbit's
+    /// turn instead, so a scene with several bodies side by side can spin each
+    /// one in place rather than swing the camera around all of them.
+    var fixedYaw: Float? { didSet { apply() } }
+    var onTurn: ((Float) -> Void)? { didSet { apply() } }
+
     private var updates: EventSubscription?
 
     init() {
@@ -576,7 +582,9 @@ final class OrbitCamera {
     private func apply() {
         let aim = target + SIMD3(0, verticalTargetOffset, 0)
         let effectiveDistance = distance * Swift.max(distanceMultiplier, 0.25)
-        let direction = SIMD3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw))
+        let viewYaw = fixedYaw ?? yaw
+        let direction = SIMD3(cos(pitch) * sin(viewYaw), sin(pitch), cos(pitch) * cos(viewYaw))
         entity.look(at: aim, from: aim + direction * effectiveDistance, relativeTo: nil)
+        if let fixedYaw { onTurn?(yaw - fixedYaw) }
     }
 }

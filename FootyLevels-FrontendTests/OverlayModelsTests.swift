@@ -90,7 +90,7 @@ struct OverlayModelsTests {
         #expect(simd_length(second.transform.translation) < 1e-3)
     }
 
-    @Test func shiftingBInTimeMovesItOntoAsCenter() async throws {
+    @Test func movingBsClockMovesItOntoAsCenter() async throws {
         let sample = try #require(BundledSample.project)
         let model = try ComparisonModel(first: sample, second: sample)
         defer { model.teardown() }
@@ -100,7 +100,8 @@ struct OverlayModelsTests {
         // 0.8 s on, the player has moved, so B needs moving onto A. (Still in
         // the first one-second chunk, which `load()` waits for; every frame of
         // the example has a pose.)
-        model.offset = 0.8
+        model.secondPlayback.seek(to: 0.8)
+        model.redraw()
         #expect(!model.secondMissing)
         #expect(simd_length(second.transform.translation) > 1e-3)
 
@@ -109,18 +110,24 @@ struct OverlayModelsTests {
         #expect(simd_length(second.transform.translation) < 1e-3)
     }
 
-    @Test func nudgingShiftsBByOneFrameWithinRange() async throws {
+    @Test func eachClipKeepsItsOwnClock() async throws {
         let sample = try #require(BundledSample.project)
         let model = try ComparisonModel(first: sample, second: sample)
         defer { model.teardown() }
         await model.load()
 
-        model.nudgeOffset(frames: 1)
-        #expect(model.offset > 0 && model.offset < 0.05)
+        model.secondPlayback.seek(to: 0.8)
+        #expect(model.playback.currentTime == 0)
+        #expect(model.secondPlayback.currentTime == 0.8)
 
-        model.offset = model.offsetRange.upperBound
-        model.nudgeOffset(frames: 3)
-        #expect(model.offset == model.offsetRange.upperBound)
+        model.secondPlayback.togglePlayback()
+        #expect(model.secondPlayback.isPlaying && !model.playback.isPlaying)
+
+        // Play both starts the one that was paused; then it pauses both.
+        model.toggleBoth()
+        #expect(model.playback.isPlaying && model.secondPlayback.isPlaying)
+        model.toggleBoth()
+        #expect(!model.playback.isPlaying && !model.secondPlayback.isPlaying)
     }
 
     // MARK: - Side by side
@@ -132,15 +139,21 @@ struct OverlayModelsTests {
         return model
     }
 
-    @Test func sideBySideGivesEachBodyItsOwnSolidStage() async throws {
+    @Test func sideBySideDrawsBothSolidBodiesApartInOneScene() async throws {
         let model = try await opened()
         defer { model.teardown() }
 
         await model.setLayout(.sideBySide)
-        let first = try #require(model.firstRoot?.findEntity(named: "side-first"))
-        let second = try #require(model.secondRoot?.findEntity(named: "side-second"))
-        #expect(model.firstRoot?.findEntity(named: "side-second") == nil)
+        let root = try #require(model.sideRoot)
+        let first = try #require(root.findEntity(named: "side-first"))
+        let second = try #require(root.findEntity(named: "side-second"))
         #expect(first.isEnabled && second.isEnabled)
+        // Each body's center sits on its own turntable, A left of B.
+        let a = first.convert(position: .zero, to: nil), b = second.convert(position: .zero, to: nil)
+        #expect(a != b)
+        let leftSlot = try #require(root.findEntity(named: "side-slot-first"))
+        let rightSlot = try #require(root.findEntity(named: "side-slot-second"))
+        #expect(leftSlot.position.x < rightSlot.position.x)
         #expect((first.components[OpacityComponent.self]?.opacity ?? 1) == 1)
         #expect((second.components[OpacityComponent.self]?.opacity ?? 1) == 1)
 
@@ -155,31 +168,32 @@ struct OverlayModelsTests {
         defer { model.teardown() }
         let overlaid = try #require(model.overlayRoot?.findEntity(named: "overlay-second"))
 
-        model.offset = 0.8
+        model.secondPlayback.seek(to: 0.8)
+        model.redraw()
         #expect(simd_length(overlaid.transform.translation) > 1e-3)   // overlaid: moved onto A
 
         await model.setLayout(.sideBySide)
-        let side = try #require(model.secondRoot?.findEntity(named: "side-second"))
+        let side = try #require(model.sideRoot?.findEntity(named: "side-second"))
         #expect(simd_length(side.transform.translation) < 1e-3)        // side by side: where it was filmed
     }
 
-    @Test func linkedCamerasMoveTogether() async throws {
+    @Test func orbitingSideBySideTurnsBothBodiesInPlace() async throws {
         let model = try await opened()
         defer { model.teardown() }
         await model.setLayout(.sideBySide)
+        let root = try #require(model.sideRoot)
+        let left = try #require(root.findEntity(named: "side-slot-first"))
+        let right = try #require(root.findEntity(named: "side-slot-second"))
+        let leftX = left.position.x, rightX = right.position.x
 
-        model.firstCamera.orbit(from: model.firstCamera.orientation, translation: CGSize(width: 120, height: 40))
-        model.cameraMoved(model.firstCamera)
-        #expect(model.secondCamera.orientation == model.firstCamera.orientation)
+        model.sideCamera.orbit(from: model.sideCamera.orientation, translation: CGSize(width: 120, height: 40))
+        #expect(left.orientation.angle > 0.1)
+        #expect(abs(left.orientation.angle - right.orientation.angle) < 1e-4)
+        // The turntables stay put: the pair doesn't swing round each other.
+        #expect(left.position.x == leftX && right.position.x == rightX)
 
-        model.linksCameras = false
-        model.secondCamera.orbit(from: model.secondCamera.orientation, translation: CGSize(width: -200, height: 0))
-        model.cameraMoved(model.secondCamera)
-        #expect(model.secondCamera.orientation != model.firstCamera.orientation)
-
-        // Relinking brings B's camera back in line with A's.
-        model.linksCameras = true
-        #expect(model.secondCamera.orientation == model.firstCamera.orientation)
+        model.show(.source)
+        #expect(left.orientation.angle < 1e-3)
     }
 
     @Test func matchingACameraKeepsItsOwnTarget() {

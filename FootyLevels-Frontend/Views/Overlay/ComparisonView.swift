@@ -4,9 +4,8 @@ import SwiftUI
 
 private let stageHeight: CGFloat = 380
 
-/// Two clips compared in 3D — A in blue, B in orange — overlaid in one scene
-/// or side by side, with both source videos on A's clock and the controls for
-/// lining them up.
+/// Two clips compared in 3D — A in blue, B in orange — overlaid or side by
+/// side, each clip on its own clock with its own play, speed and scrubber.
 struct ComparisonView: View {
     let model: ComparisonModel
 
@@ -14,7 +13,9 @@ struct ComparisonView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 videos
-                OverlayTransport(playback: model.playback)
+                PlayBothButton(model: model)
+                OverlayTransport(slot: .first, playback: model.playback)
+                OverlayTransport(slot: .second, playback: model.secondPlayback)
                 ComparisonLayoutSwitch(model: model)
                 switch model.layout {
                 case .overlay: overlayPanel
@@ -43,12 +44,12 @@ struct ComparisonView: View {
 
     private var videos: some View {
         HStack(spacing: 8) {
-            videoTile(.first, title: model.firstTitle, player: model.playback.player)
-            videoTile(.second, title: model.secondTitle, player: model.secondVideo)
+            videoTile(.first, title: model.firstTitle, playback: model.playback)
+            videoTile(.second, title: model.secondTitle, playback: model.secondPlayback)
         }
     }
 
-    private func videoTile(_ slot: OverlaySlot, title: String, player: AVPlayer) -> some View {
+    private func videoTile(_ slot: OverlaySlot, title: String, playback: PlaybackController) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 OverlaySlotBadge(slot: slot, size: 18)
@@ -62,17 +63,17 @@ struct ComparisonView: View {
 
             ZStack {
                 SL.videoStage
-                VideoSurface(player: player)
+                VideoSurface(player: playback.player)
             }
             .frame(height: 210)
             .contentShape(Rectangle())
-            .onTapGesture { model.playback.togglePlayback() }
+            .onTapGesture { playback.togglePlayback() }
         }
         .slPanel(fill: SL.videoPanel, border: slot.color.opacity(0.7))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Video \(slot.rawValue), \(slot.role): \(title)")
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Plays or pauses both videos")
+        .accessibilityHint("Plays or pauses video \(slot.rawValue)")
     }
 
     // MARK: - Stage
@@ -96,19 +97,20 @@ struct ComparisonView: View {
         .slPanel()
     }
 
-    /// Two stages, one body each. Narrow, so each is tall enough for a standing player.
+    /// Both bodies in one scene, apart, turning together in place.
     private var sideBySidePanel: some View {
         VStack(spacing: 0) {
             PanelTopline(icon: "rectangle.split.2x1", title: "SIDE BY SIDE") {
-                StatusDot(text: model.linksCameras ? "Cameras linked" : "Cameras independent",
-                          ready: model.state == .ready)
+                StatusDot(text: "Same view of both", ready: model.state == .ready)
             }
 
-            HStack(spacing: 1) {
-                SideStage(model: model, slot: .first)
-                SideStage(model: model, slot: .second)
+            ZStack {
+                ModelStageView(root: model.sideRoot, camera: model.sideCamera)
+                SideStageLabels(model: model)
+                if model.sideRoot == nil {
+                    StageMessage(message: "", isLoading: true)
+                }
             }
-            .background(SL.panelBorder)
             .frame(height: stageHeight)
             .clipped()
 
@@ -148,52 +150,64 @@ private struct ComparisonLayoutSwitch: View {
     }
 }
 
-// MARK: - Side-by-side stage
+// MARK: - Side-by-side labels
 
-/// One body's stage, with its label and pose note. Orbiting it moves the
-/// other stage too while the cameras are linked.
-private struct SideStage: View {
+/// A's and B's names under their bodies, with a note when either has no pose.
+/// Separate so its updates don't rebuild the RealityView's parent.
+private struct SideStageLabels: View {
     let model: ComparisonModel
-    let slot: OverlaySlot
-
-    private var root: Entity? { slot == .first ? model.firstRoot : model.secondRoot }
-    private var camera: OrbitCamera { slot == .first ? model.firstCamera : model.secondCamera }
-    private var missing: Bool { slot == .first ? model.firstMissing : model.secondMissing }
 
     var body: some View {
-        ZStack {
-            ModelStageView(root: root, camera: camera) { model.cameraMoved(camera) }
-            if root == nil {
-                StageMessage(message: "", isLoading: true)
-            }
+        HStack(alignment: .bottom) {
+            label(.first, missing: model.firstMissing)
+            Spacer(minLength: 8)
+            label(.second, missing: model.secondMissing)
         }
-        .overlay(alignment: .bottomLeading) {
-            VStack(alignment: .leading, spacing: 4) {
-                if missing, model.state == .ready {
-                    Text("No pose in this frame")
-                        .font(.geist(.caption2))
-                        .foregroundStyle(SL.noticeText)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
-                        .background(SL.noticeFill.opacity(0.95), in: RoundedRectangle(cornerRadius: 5))
-                }
-                HStack(spacing: 5) {
-                    OverlaySlotBadge(slot: slot, size: 18)
-                    Text(slot.role)
-                        .font(.geist(.caption2, weight: .semibold))
-                        .lineLimit(1)
-                }
-                .foregroundStyle(SL.ink)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(SL.toolbar.opacity(0.94), in: Capsule())
-                .overlay(Capsule().stroke(SL.modeBorder))
+        .padding(8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .allowsHitTesting(false)
+    }
+
+    private func label(_ slot: OverlaySlot, missing: Bool) -> some View {
+        VStack(alignment: slot == .first ? .leading : .trailing, spacing: 4) {
+            if missing, model.state == .ready {
+                Text("No pose in this frame")
+                    .font(.geist(.caption2))
+                    .foregroundStyle(SL.noticeText)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(SL.noticeFill.opacity(0.95), in: RoundedRectangle(cornerRadius: 5))
             }
-            .padding(8)
-            .allowsHitTesting(false)
+            HStack(spacing: 5) {
+                OverlaySlotBadge(slot: slot, size: 18)
+                Text(slot.role)
+                    .font(.geist(.caption2, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(SL.ink)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(SL.toolbar.opacity(0.94), in: Capsule())
+            .overlay(Capsule().stroke(SL.modeBorder))
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(slot.role) in 3D")
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Starts both clips together, or pauses both.
+private struct PlayBothButton: View {
+    let model: ComparisonModel
+
+    var body: some View {
+        let bothPlaying = model.playback.isPlaying && model.secondPlayback.isPlaying
+        Button {
+            model.toggleBoth()
+        } label: {
+            Label(bothPlaying ? "Pause both" : "Play both", systemImage: bothPlaying ? "pause.fill" : "play.fill")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.slSecondary)
+        .disabled(model.state != .ready)
     }
 }
 
@@ -202,6 +216,7 @@ private struct SideStage: View {
 /// Play, time, speed and a scrubber for A's clock. Separate so its 60 Hz
 /// time updates don't rebuild the stage.
 private struct OverlayTransport: View {
+    let slot: OverlaySlot
     let playback: PlaybackController
 
     @State private var wasPlaying = false
@@ -209,6 +224,8 @@ private struct OverlayTransport: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
+                OverlaySlotBadge(slot: slot, size: 20)
+                    .accessibilityHidden(true)
                 Button {
                     playback.togglePlayback()
                 } label: {
@@ -218,7 +235,7 @@ private struct OverlayTransport: View {
                         .scaledFrame(width: 28, relativeTo: .title3)
                         .minimumTapArea()
                 }
-                .accessibilityLabel(playback.isPlaying ? "Pause both videos" : "Play both videos")
+                .accessibilityLabel(playback.isPlaying ? "Pause video \(slot.rawValue)" : "Play video \(slot.rawValue)")
 
                 Text("\(String(format: "%.2f", playback.currentTime))\(Text(String(format: "  / %.2f", playback.duration)).foregroundStyle(SL.videoMuted))")
                     .font(.geist(.caption).monospacedDigit())
@@ -227,7 +244,7 @@ private struct OverlayTransport: View {
                 Spacer()
 
                 Menu {
-                    Picker("Playback speed", selection: Binding(get: { playback.speed }, set: { playback.speed = $0 })) {
+                    Picker("Video \(slot.rawValue) speed", selection: Binding(get: { playback.speed }, set: { playback.speed = $0 })) {
                         ForEach(PlaybackController.speeds, id: \.self) { speed in
                             Text("\(speed.formatted())× speed").tag(speed)
                         }
@@ -246,7 +263,7 @@ private struct OverlayTransport: View {
                 }
             }
 
-            OverlayScrubber(playback: playback, wasPlaying: $wasPlaying)
+            OverlayScrubber(slot: slot, playback: playback, wasPlaying: $wasPlaying)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
@@ -257,6 +274,7 @@ private struct OverlayTransport: View {
 /// High-contrast dark-panel scrubber so the unfilled track stays clearly visible
 /// in both Light and Dark Mode.
 private struct OverlayScrubber: View {
+    let slot: OverlaySlot
     let playback: PlaybackController
     @Binding var wasPlaying: Bool
     @State private var isScrubbing = false
@@ -273,7 +291,7 @@ private struct OverlayScrubber: View {
                     .fill(Color.white.opacity(0.28))
                     .frame(height: 4)
                 Capsule()
-                    .fill(SL.lime)
+                    .fill(slot.color)
                     .frame(width: width * progress, height: 4)
                 Circle()
                     .fill(SL.knob)
@@ -300,7 +318,7 @@ private struct OverlayScrubber: View {
                     }
             )
             .accessibilityElement()
-            .accessibilityLabel("Time in video A")
+            .accessibilityLabel("Time in video \(slot.rawValue)")
             .accessibilityValue(String(format: "%.2f seconds", playback.currentTime))
             .accessibilityAdjustableAction { direction in
                 let step = direction == .increment ? 0.5 : -0.5
@@ -371,8 +389,8 @@ private struct OverlayStageOverlays: View {
 
 // MARK: - Alignment controls
 
-/// B's time shift and turn for both layouts; transparency and the center-of-mass
-/// lock for the overlay; camera linking side by side.
+/// B's turn for both layouts; transparency and the center-of-mass lock for the
+/// overlay.
 private struct ComparisonControls: View {
     @Bindable var model: ComparisonModel
 
@@ -385,18 +403,6 @@ private struct ComparisonControls: View {
                 transparencyRow(.second, value: $model.secondTransparency)
 
                 Divider()
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                row(title: "Shift B in time", value: String(format: "%+.2f s", model.offset))
-                HStack(spacing: 10) {
-                    nudge("minus", label: "Shift B back one frame") { model.nudgeOffset(frames: -1) }
-                    Slider(value: $model.offset, in: model.offsetRange) {
-                        Text("Shift B in time")
-                    }
-                    .accessibilityValue(String(format: "%+.2f seconds", model.offset))
-                    nudge("plus", label: "Shift B forward one frame") { model.nudgeOffset(frames: 1) }
-                }
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -418,8 +424,6 @@ private struct ComparisonControls: View {
             FlowRow(spacing: 14) {
                 if model.layout == .overlay {
                     Toggle("Lock center of mass", isOn: $model.locksCenterOfMass)
-                } else {
-                    Toggle("Link cameras", isOn: $model.linksCameras)
                 }
                 Toggle("Follow", isOn: $model.follow)
             }
@@ -458,18 +462,5 @@ private struct ComparisonControls: View {
                 .font(.geist(.caption).monospacedDigit())
                 .foregroundStyle(SL.muted)
         }
-    }
-
-    private func nudge(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.geist(.caption, weight: .semibold))
-                .scaledFrame(width: 32, relativeTo: .caption)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(SL.controlBorder))
-                .minimumTapArea()
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(SL.ink)
-        .accessibilityLabel(label)
     }
 }
