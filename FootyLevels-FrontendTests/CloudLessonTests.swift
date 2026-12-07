@@ -230,4 +230,14 @@ final class LessonJobStatusTests: XCTestCase {
         XCTAssertEqual(try job("failed", stage: "failed", error: "lesson_rejected").statusText,
                        "No football skill to teach was found in this video")
     }
+
+    func testLessonStagesMapToProgressSteps() throws {
+        XCTAssertEqual(CloudJob.lessonStepCount, 7)
+        XCTAssertEqual(try job("queued", stage: "queued").lessonStep, 0)
+        XCTAssertEqual(try job("running", stage: "downloadingInput").lessonStep, 1)
+        XCTAssertEqual(try job("running", stage: "writingLesson").lessonStep, 4)
+        XCTAssertEqual(try job("running", stage: "publishingAssets").lessonStep, 6)
+        XCTAssertEqual(try job("running", stage: "somethingNew").lessonStep, 0)
+        XCTAssertEqual(try job("succeeded", stage: "ready").lessonStep, 6)
+    }
 }

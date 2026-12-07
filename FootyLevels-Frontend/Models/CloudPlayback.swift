@@ -49,6 +49,19 @@ struct CloudJob: Decodable, Hashable {
     struct Segment: Decodable, Hashable { let startFrame: Int; let endFrame: Int }
 
     var isActive: Bool { ["queued", "running", "retrying"].contains(status) }
+
+    /// Lesson-build stages in the order the worker reports them; the app's download is one more step.
+    static let lessonStages = ["downloadingInput", "screeningVideo", "generatingBodies", "writingLesson",
+                               "checkingLesson", "publishingAssets"]
+    static var lessonStepCount: Int { lessonStages.count + 1 }
+
+    /// 1-based step of a lesson build (0 while queued), counted out of `lessonStepCount`.
+    var lessonStep: Int {
+        guard kind == "buildLesson" else { return 0 }
+        if status == "succeeded" { return Self.lessonStages.count }
+        guard status == "running", let index = Self.lessonStages.firstIndex(of: stage) else { return 0 }
+        return index + 1
+    }
     var statusText: String {
         if kind == "buildLesson" {
             switch status {

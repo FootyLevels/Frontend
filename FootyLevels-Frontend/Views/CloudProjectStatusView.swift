@@ -227,9 +227,10 @@ struct CloudProjectStatusView: View {
                         .foregroundStyle(SL.muted)
                 }
             case .building(let status):
-                SLLoadingState(title: status, detail: "A lesson takes a few minutes. You can leave this screen and come back.")
+                LessonBuildProgress(title: status, step: lesson.job?.lessonStep ?? 0,
+                                    detail: "A lesson takes a few minutes. You can leave this screen and come back.")
             case .downloading:
-                SLLoadingState(title: "Downloading your lesson…")
+                LessonBuildProgress(title: "Downloading your lesson…", step: CloudJob.lessonStepCount, detail: nil)
             case .submitting:
                 SLLoadingState(title: "Requesting your lesson…")
             case .idle, .needsConsent, .failed:
@@ -580,5 +581,33 @@ struct SLBodyStyleMenu: View {
         }
         .accessibilityLabel("3D style")
         .accessibilityValue(selection.label)
+    }
+}
+
+/// Stage-based bar for an AI lesson build: one step per worker stage, plus the download.
+private struct LessonBuildProgress: View {
+    let title: String
+    let step: Int
+    let detail: String?
+    private let total = CloudJob.lessonStepCount
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.geist(.headline)).foregroundStyle(SL.ink)
+                Spacer(minLength: 8)
+                Text(step == 0 ? "Queued" : "Step \(step) of \(total)")
+                    .font(.geistMono(.footnote)).foregroundStyle(SL.muted)
+            }
+            // Never empty: a queued job still shows a sliver so the bar reads as started.
+            ProgressView(value: max(Double(step), 0.25), total: Double(total))
+                .tint(SL.tint)
+                .animation(.easeOut(duration: 0.4), value: step)
+            if let detail {
+                Text(detail).font(.geist(.footnote)).foregroundStyle(SL.muted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(step == 0 ? "Queued" : "Step \(step) of \(total)")
     }
 }

@@ -52,13 +52,14 @@ final class CloudLessonViewModel {
         return (client, store)
     }
 
-    /// Polls an active lesson job, or opens the project's latest lesson, every 15 s.
+    /// Polls an active lesson job (every 4 s) or opens the project's latest lesson (every 15 s).
     func watch() async {
         stopped = false
         while !Task.isCancelled && !stopped {
             await refresh()
             if case .ready = phase { return }
-            try? await Task.sleep(for: .seconds(15))
+            // Poll faster while a lesson is building so the progress bar keeps up.
+            try? await Task.sleep(for: .seconds(job?.isActive == true ? 4 : 15))
         }
     }
 
